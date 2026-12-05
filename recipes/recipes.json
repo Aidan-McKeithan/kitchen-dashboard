@@ -2392,6 +2392,453 @@
     "add in seasonings, re-add the chicken, cook until cooked down"
    ],
    "notes": "Pair with corn bread"
+  },
+  {
+   "id": "honey-garlic-chicken",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Honey Garlic Chicken",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Chicken breast",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "honey",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1 1/2",
+     "unit": "cup",
+     "item": "chicken broth",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tsp",
+     "item": "dark soy sauce",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tbsp",
+     "item": "low sodium soy sauce",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "6-8",
+     "unit": "",
+     "item": "garlic cloves",
+     "note": "finely grated or minced",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tbsp",
+     "item": "rice vinegar or apple cider vinegar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "black pepper",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Pinch red pepper flakes",
+     "note": "optional",
+     "optional": false
+    },
+    {
+     "qty": "1 1/2",
+     "unit": "tbsp",
+     "item": "cornstarch + 2 tbsp cold water",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tbsp",
+     "item": "cold butter",
+     "note": "for finishing",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "grill or sear chicken with normal seasoning",
+    "make sauce",
+    "drizzle sauce over top of chicken",
+    "pair with sides"
+   ],
+   "notes": "Pair with mashed potatoes & green beans"
+  },
+  {
+   "id": "chicken-acp",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Chicken ACP",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Chicken breast",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Onion",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Mexican rice",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Queso",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Grill or sear chicken & cut",
+    "make rice",
+    "Sauté onions",
+    "Top with warmed queso"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "chicken-parmesan-vodka-pasta",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Chicken vodka pasta",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "8",
+     "unit": "oz",
+     "item": "pasta",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Chicken breast",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "",
+     "item": "garlic gloves",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "3/4",
+     "unit": "cup",
+     "item": "crushed tomatoes",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/3",
+     "unit": "cup",
+     "item": "heavy cream",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/4",
+     "unit": "cup",
+     "item": "mozzarella cheese",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "Italian seasoning",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Salt & pepper to taste",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Grill chicken",
+    "Cook pasta, save a splash of pasta water, drain.",
+    "Add olive oil to a pan, add garlic, for 30 seconds.",
+    "Add tomatoes and simmer for 3-4 minutes, add cream.",
+    "add in pasta and pasta water",
+    "scatter mozzarella over top",
+    "serve topped with chicken"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "burger-bowls",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Burger Bowls",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "2",
+     "unit": "lb",
+     "item": "beef",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Salt",
+     "note": "pepper, garlic powder, onion powder",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Olive oil",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Yellow Onion",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Butter",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Bacon (if preferred)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Potatoes",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Pickles",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Mayo",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Mustard",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Ketchup",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Shredded cheese",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "dice, oil, and season potatoes",
+    "season and cook ground beef",
+    "cook bacon",
+    "sauté sliced onion in butter",
+    "make Big Mac sauce (slice pickles, add pickle juice, mayo, mustard, ketchup)",
+    "once everything is done cooking, add all together"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "sweet-potato-taco-bowls",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Sweet potato taco bowls",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "2",
+     "unit": "lb",
+     "item": "Ground beef",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Taco seasoning",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Yellow onion",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Can of Black beans",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "4",
+     "unit": "",
+     "item": "Avocado",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "",
+     "item": "Tomatoes",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "",
+     "item": "red onion",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "",
+     "item": "lime",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Cilantro",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "",
+     "item": "jalapeno",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Pickled onions",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Diced black Olives",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Sour cream",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "seasons and cook ground beef and diced yellow onion as taco seasoning packet says",
+    "chop sweet potatoes, oil, bake at 425",
+    "heat up black beans",
+    "make guacamole",
+    "once sweet potatoes are done and beef, top plate with everything, serve."
+   ],
+   "notes": ""
   }
  ]
 }
