@@ -2839,6 +2839,81 @@
     "once sweet potatoes are done and beef, top plate with everything, serve."
    ],
    "notes": ""
+  },
+  {
+   "id": "chief-s-food-eat-one-of-these-twice-a-day",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Chief’s food (this is one serving, eats 2 servings a day, morning and night)",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Whole chicken (170g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "White rice (158g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Sweet potato (100g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Green beans (32g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Carrots (39g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Olive oil (4.5g)",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Supplements:",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Cook all ingredients, then section into each meal using quantities in ingredients list.",
+    "For a months grocery list you will need:",
+    "Whole chicken (60 lbs)",
+    "White rice (8 lbs)",
+    "Sweet potato (16lbs)",
+    "Green beans (5 lbs)",
+    "Carrots (6 lbs)",
+    "Olive oil (500 mL)",
+    "Supplements:"
+   ],
+   "notes": ""
   }
  ]
 }
