@@ -23,6 +23,7 @@ const state = {
   photos: [],                                         // uploaded recipe-book photos
   uploadMsg: "",                                      // "Uploading 3 of 12…"
   showAllPhotos: false,
+  reader: { enabled: false, jobs: [] },             // Claude reading photos into recipes
   recipes: [], sections: [], pantry: [],              // recipe box (from /api/recipes)
   mealsMode: "plan",                                  // Meals tab: "plan" or "recipes"
   recipeOpen: null,                                   // id of the recipe being viewed
@@ -149,7 +150,9 @@ async function loadEvents() {
     [state.events, state.calendars] = await Promise.all([api("/api/events?days=31"), api("/api/calendars")]);
   } catch (e) { console.warn("events", e); }
 }
-async function loadPhotos() { try { state.photos = await api("/api/recipe-photos"); } catch {} }
+async function loadPhotos() {
+  try { [state.photos, state.reader] = await Promise.all([api("/api/recipe-photos"), api("/api/recipe-reads")]); } catch {}
+}
 async function loadRecipes() {
   try { const d = await api("/api/recipes"); state.recipes = d.recipes; state.sections = d.sections; state.pantry = d.pantry; } catch {}
 }
@@ -505,7 +508,8 @@ function recipeDetail(r) {
       ${r.notes ? `<div class="recipe-notes"><b>Notes:</b> ${esc(r.notes)}</div>` : ""}
       ${pairs.length ? `<div class="pairs"><span class="muted">Goes with:</span> ${pairs.map((p) =>
         `<button class="chip-btn" data-action="open-recipe" data-id="${esc(p.id)}">${esc(p.title)}</button>`).join("")}</div>` : ""}
-      ${r.photo ? `<button class="btn" style="margin-top:.8rem" data-action="view-photo" data-name="${esc(r.photo)}">View original page</button>` : ""}
+      ${(r.photos || (r.photo ? [r.photo] : [])).map((p, i, all) =>
+        `<button class="btn" style="margin-top:.8rem" data-action="view-photo" data-name="${esc(p)}">View original${all.length > 1 ? ` page ${i + 1}` : " page"}</button>`).join(" ")}
     </section>`;
 }
 
@@ -626,10 +630,13 @@ function photosCard() {
   return `<section class="card">
     <div class="card-h"><h2>Recipe book photos</h2><span class="muted" style="font-size:.9rem">${all.length} uploaded</span></div>
     ${KIOSK ? "" : `
-      <div class="muted" style="font-size:.9rem;margin-bottom:.7rem">Snap each recipe page (one recipe per photo, flat, good light) and upload them here. You can pick lots at once.</div>
+      <div class="muted" style="font-size:.9rem;margin-bottom:.7rem">${state.reader.enabled
+        ? "Snap a recipe (or screenshot a website) and upload it. It's added to the recipe box by itself in about a minute. If a recipe has several pages, pick them all at once."
+        : "Snap each recipe page (one recipe per photo, flat, good light) and upload them here. You can pick lots at once."}</div>
       <label class="btn primary wide">${icon("plus")} Upload photos
         <input type="file" accept="image/*" multiple hidden data-upload></label>`}
     ${state.uploadMsg ? `<div class="upload-msg">${esc(state.uploadMsg)}</div>` : ""}
+    ${readJobs()}
     ${all.length ? `<div class="thumbs">${shown.map((p) => `
       <button class="thumb" data-action="view-photo" data-name="${esc(p.name)}" aria-label="View photo">
         <img src="/recipe-photos/${esc(p.name)}?thumb=1" loading="lazy" alt=""></button>`).join("")}</div>` : ""}
@@ -637,9 +644,30 @@ function photosCard() {
   </section>`;
 }
 
+// Status of "reading photos into recipes" (only recent ones; the server forgets after a restart).
+function readJobs() {
+  const fresh = state.reader.jobs.filter((j) => j.status === "reading" || Date.now() / 1000 - j.started < 6 * 3600);
+  return fresh.map((j) => {
+    const n = j.photos.length, what = `${n} photo${n === 1 ? "" : "s"}`;
+    if (j.status === "reading") return `<div class="read-job">Reading ${what}… (about a minute)</div>`;
+    const added = j.recipes.map((r) => `<button class="chip-btn" data-action="open-recipe" data-id="${esc(r.id)}">${esc(r.title)}</button>`).join("");
+    return `<div class="read-job ${j.status}">${added ? `Added: ${added}` : ""}${j.message ? `<div class="muted">${esc(j.message)}</div>` : ""}</div>`;
+  }).join("");
+}
+
+async function readPhotos(names) {
+  for (let i = 0; i < names.length; i += 10) {   // the server takes up to 10 photos per read
+    try { await api("/api/recipe-reads", { method: "POST", body: { photos: names.slice(i, i + 10) } }); }
+    catch (e) { console.warn("read", e); state.uploadMsg = "Uploaded, but couldn't start reading: " + e.message; }
+  }
+  await loadPhotos();
+  render();
+}
+
 async function uploadPhotos(files) {
   const list = [...files];
   let ok = 0, failed = 0;
+  const names = [];
   for (let i = 0; i < list.length; i++) {
     state.uploadMsg = `Uploading ${i + 1} of ${list.length}…`;
     render();
@@ -648,12 +676,14 @@ async function uploadPhotos(files) {
     try {
       const res = await fetch("/api/recipe-photos", { method: "POST", body: fd });
       if (!res.ok) throw new Error((await res.json()).detail || res.status);
+      names.push((await res.json()).name);
       ok++;
     } catch (e) { failed++; console.warn("upload", list[i].name, e); }
   }
   state.uploadMsg = `Uploaded ${ok} photo${ok === 1 ? "" : "s"}` + (failed ? ` · ${failed} failed (try those again)` : " ✓");
   await loadPhotos();
   render();
+  if (state.reader.enabled && names.length) readPhotos(names);
   setTimeout(() => { state.uploadMsg = ""; render(); }, 8000);
 }
 
@@ -662,6 +692,7 @@ function photoViewer(name) {
     <img class="photo-full" src="/recipe-photos/${esc(name)}" alt="Recipe photo">
     <div class="actions">
       ${KIOSK ? "" : `<button class="btn danger" data-action="delete-photo" data-name="${esc(name)}">${icon("trash")} Delete</button>`}
+      ${!KIOSK && state.reader.enabled ? `<button class="btn" data-action="read-photo" data-name="${esc(name)}">Make recipe from this</button>` : ""}
       <span class="spacer"></span>
       <button class="btn primary" data-action="close">Close</button>
     </div>`);
@@ -829,6 +860,7 @@ document.addEventListener("click", (ev) => {
     case "clear-meal": closeModal(); act(() => api(`/api/meals/${day}`, { method: "DELETE" })); break;
     case "close": closeModal(); break;
     case "view-photo": photoViewer(el.dataset.name); break;
+    case "read-photo": closeModal(); readPhotos([el.dataset.name]); break;
     case "all-photos": state.showAllPhotos = true; render(); break;
     case "delete-photo":
       if (confirm("Delete this photo?")) { closeModal(); act(() => api(`/api/recipe-photos/${el.dataset.name}`, { method: "DELETE" })); }

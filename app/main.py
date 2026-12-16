@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator  # noqa: E402
 
 from fastapi import File, UploadFile  # noqa: E402
 
-from . import calendars, db, photos, recipes, weather  # noqa: E402
+from . import calendars, db, photos, recipe_reader, recipes, weather  # noqa: E402
 
 
 @asynccontextmanager
@@ -354,6 +354,22 @@ def delete_recipe_photo(name: str):
         raise HTTPException(404)
     db.rev += 1
     return {"ok": True}
+
+
+# ---------- reading photos into recipes (Claude) ----------
+@app.get("/api/recipe-reads")
+def list_recipe_reads():
+    return {"enabled": recipe_reader.enabled(), "jobs": recipe_reader.jobs()}
+
+
+@app.post("/api/recipe-reads")
+def start_recipe_read(body: recipe_reader.ReadIn):
+    if not recipe_reader.enabled():
+        raise HTTPException(400, "photo reading isn't set up (no API key)")
+    try:
+        return recipe_reader.start(body.photos)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------- settings ----------

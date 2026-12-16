@@ -263,6 +263,9 @@ code { background: var(--panel); padding: 0.15rem 0.4rem; border-radius: 0.4rem;
 .thumb { padding: 0; border: 0; background: var(--panel); border-radius: 0.6rem; overflow: hidden; cursor: pointer; aspect-ratio: 3 / 4; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .upload-msg { margin-top: 0.7rem; color: var(--green); font-weight: 500; }
+.read-job { margin-top: 0.7rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--card-2); display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.read-job .muted { width: 100%; font-size: 0.9rem; }
+.read-job.failed { color: var(--muted); }
 .photo-full { width: 100%; max-height: 70dvh; object-fit: contain; border-radius: 0.6rem; background: #000; }
 label.btn { cursor: pointer; }
 
