@@ -6,6 +6,7 @@ Serves the page in ../static and a small JSON API under /api.
 import datetime as dt
 import json
 import re
+import socket
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -339,6 +340,8 @@ def list_recipe_photos():
 def get_recipe_photo(name: str, thumb: bool = False):
     try:
         p = photos.path_for(name, thumb)
+        if thumb:
+            photos.ensure_thumb(name)
     except ValueError:
         raise HTTPException(404)
     if not p.exists():
@@ -413,6 +416,12 @@ async def get_events(days: int = 30, start: str | None = None):
         except ValueError:
             raise HTTPException(400, "start must be YYYY-MM-DD")
     return await calendars.get_events(max(1, min(days, 90)), first)
+
+
+@app.get("/api/info")
+def get_info():
+    """This Pi's network name, for the "open on your phone" help on Settings."""
+    return {"hostname": socket.gethostname().lower()}
 
 
 @app.get("/api/calendars")

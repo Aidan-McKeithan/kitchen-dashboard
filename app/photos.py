@@ -1,4 +1,4 @@
-"""Recipe photo uploads (pages of Kaitlyn's recipe book).
+"""Recipe photo uploads (recipe-book pages, cards, website screenshots).
 
 Files live in data/recipe-photos/ (gitignored, like the database):
   <id>.jpg        the full photo (HEIC/PNG/WebP converted to JPEG, rotated upright)
@@ -60,6 +60,16 @@ def path_for(name: str, thumb: bool = False) -> Path:
     if not NAME_RE.match(name):
         raise ValueError("bad photo name")
     return (THUMBS if thumb else DIR) / name
+
+
+def ensure_thumb(name: str) -> None:
+    """Rebuild a missing thumbnail (they aren't backed up, so a restore lacks them)."""
+    t = path_for(name, thumb=True)
+    if not t.exists() and path_for(name).exists():
+        _ensure_dirs()
+        img = Image.open(path_for(name))
+        img.thumbnail((400, 400))
+        img.save(t, "JPEG", quality=75)
 
 
 def delete(name: str) -> None:

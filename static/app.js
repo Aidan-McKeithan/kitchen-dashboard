@@ -23,6 +23,7 @@ const state = {
   photos: [],                                         // uploaded recipe-book photos
   uploadMsg: "",                                      // "Uploading 3 of 12…"
   showAllPhotos: false,
+  hostname: "",                                      // this Pi's network name (Settings help)
   reader: { enabled: false, jobs: [] },             // Claude reading photos into recipes
   recipes: [], sections: [], pantry: [],              // recipe box (from /api/recipes)
   mealsMode: "plan",                                  // Meals tab: "plan" or "recipes"
@@ -141,7 +142,10 @@ async function loadLists() {
 async function loadMeals() {
   state.meals = await api(`/api/meals?start=${isoDay(new Date())}&days=14`);
 }
-async function loadSettings() { state.settings = await api("/api/settings"); }
+async function loadSettings() {
+  state.settings = await api("/api/settings");
+  if (!state.hostname) try { state.hostname = (await api("/api/info")).hostname; } catch {}
+}
 async function loadWeather() {
   try { state.weather = await api("/api/weather"); } catch (e) { console.warn("weather", e); }
 }
@@ -727,8 +731,8 @@ function settingsView() {
   </section>
   <section class="card">
     <div class="card-h"><h2>Use it from your phone</h2></div>
-    <div style="line-height:1.6">At home: <code>http://machouse.local:8000</code><br>
-    Away (Tailscale): <code>http://machouse:8000</code><br>
+    <div style="line-height:1.6">At home: <code>http://${esc(state.hostname)}.local:8000</code><br>
+    Away (Tailscale): <code>http://${esc(state.hostname)}:8000</code><br>
     <span class="muted" style="font-size:.9rem">Open in Safari/Chrome → Share → <b>Add to Home Screen</b>.</span></div>
     <div class="muted" style="font-size:.85rem;margin-top:.5rem">You're connected to <code>${esc(host)}</code></div>
   </section>`;

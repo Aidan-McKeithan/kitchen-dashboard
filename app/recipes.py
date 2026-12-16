@@ -1,8 +1,9 @@
 """Recipe box + grocery-list builder.
 
-Recipes live in recipes/recipes.json (inside the git repo, so they're backed
-up to GitHub). The file is small, so we keep it in memory and rewrite it
-whenever someone edits a recipe.
+Recipes live in data/recipes.json, with the rest of this household's data
+(kept out of the code repo; deploy/backup.sh backs data/ up to its own branch).
+The file is small, so we keep it in memory and rewrite it whenever someone
+edits a recipe. A new household starts with no recipes and DEFAULT_PANTRY.
 
 Each ingredient is stored as {qty, unit, item, note, optional}, e.g.
   "1 1/2 cups chicken broth, warm"  ->  qty "1 1/2", unit "cup", item "chicken broth", note "warm"
@@ -14,7 +15,10 @@ import threading
 from fractions import Fraction
 from pathlib import Path
 
-FILE = Path(__file__).resolve().parent.parent / "recipes" / "recipes.json"
+FILE = Path(__file__).resolve().parent.parent / "data" / "recipes.json"
+DEFAULT_PANTRY = ["baking powder", "baking soda", "black pepper", "chili powder", "cornstarch", "cumin",
+                  "flour", "garlic powder", "italian seasoning", "olive oil", "onion powder", "oregano",
+                  "pepper", "salt", "salt & pepper", "smoked paprika", "sugar", "vanilla extract"]
 SECTIONS = ["Dinner", "Side", "Soup", "Dip", "Topping", "Breakfast", "Bread", "Dessert"]
 
 _lock = threading.Lock()
@@ -26,6 +30,8 @@ def load() -> None:
     global _data
     if FILE.exists():
         _data = json.loads(FILE.read_text())
+    else:
+        _data = {"pantry": list(DEFAULT_PANTRY), "recipes": []}
     _data.setdefault("pantry", [])
     _data.setdefault("recipes", [])
 
