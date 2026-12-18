@@ -868,9 +868,10 @@ function settingsView() {
   </section>
   <section class="card">
     <div class="card-h"><h2>Use it from your phone</h2></div>
-    <div style="line-height:1.6">At home: <code>http://${esc(state.hostname)}.local:8000</code><br>
-    Away (Tailscale): <code>http://${esc(state.hostname)}:8000</code><br>
-    <span class="muted" style="font-size:.9rem">Open in Safari/Chrome → Share → <b>Add to Home Screen</b>.</span></div>
+    <div style="line-height:1.6"><code style="font-size:1.1rem">http://${esc(state.hostname)}:8000</code><br>
+    <span class="muted" style="font-size:.9rem">Works at home <b>and</b> away while the Tailscale app is on. Open it in Safari → Share →
+    <b>Add to Home Screen</b>. One icon is all you need.</span><br>
+    <span class="muted" style="font-size:.85rem">If Tailscale is off, at home only: <code>http://${esc(state.hostname)}.local:8000</code></span></div>
     <div class="muted" style="font-size:.85rem;margin-top:.5rem">You're connected to <code>${esc(host)}</code></div>
   </section>`;
 }
