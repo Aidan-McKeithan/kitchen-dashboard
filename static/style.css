@@ -380,3 +380,43 @@ body.kb-open #modal { align-items: start; padding-bottom: 22rem; }
 .more-txt b { font-size: 1.1rem; font-weight: 600; }
 .more-txt small { font-size: 0.9rem; }
 .more-chev { color: var(--muted); }
+
+/* ---------- full-screen weather ---------- */
+.tappable { cursor: pointer; }
+#modal.full { padding: 0; place-items: stretch; background: linear-gradient(180deg, #1d3557 0%, #14213a 55%, #0f1520 100%); }
+#modal.full .sheet { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; background: transparent; padding: 1.2rem 1.4rem 1.6rem; }
+.wf { position: relative; max-width: 72rem; margin: 0 auto; }
+.wf-close { position: absolute; right: 0; top: 0; width: 3rem; height: 3rem; }
+.wf-now { text-align: center; margin: 0.4rem 0 1.2rem; }
+.wf-big-ico { width: 3.4rem; height: 3.4rem; }
+.wf-temp { font-size: 5rem; font-weight: 300; line-height: 1; margin: 0.2rem 0; }
+.wf-label { font-size: 1.4rem; margin-bottom: 0.3rem; }
+.wf-sun { font-size: 0.9rem; margin-top: 0.3rem; }
+.wf-cols { display: grid; gap: 1rem; }
+@media (min-width: 900px) and (orientation: landscape) { .wf-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.wf-card { background: rgba(255,255,255,0.07); border-radius: 1.1rem; padding: 0.9rem 1rem; }
+.wf-card h3 { margin: 0 0 0.6rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.wf-hours { display: flex; gap: 0.3rem; overflow-x: auto; padding-bottom: 0.4rem; scrollbar-width: thin; }
+.wf-hour { flex: none; width: 3.6rem; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.wf-hour small { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.wf-hour .wx { width: 1.8rem; height: 1.8rem; }
+.wf-hour b { font-size: 1.1rem; font-weight: 600; }
+.wf-pop { color: #7cc4ff; font-size: 0.78rem; font-weight: 600; min-height: 1em; }
+.wf-day { display: grid; grid-template-columns: 4.2rem 3.2rem 2.6rem 1fr 2.6rem; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid rgba(255,255,255,0.08); }
+.wf-day:first-of-type { border-top: 0; }
+.wf-dname { font-weight: 600; }
+.wf-dico { display: flex; flex-direction: column; align-items: center; }
+.wf-dico .wx { width: 1.7rem; height: 1.7rem; }
+.wf-lo { color: var(--muted); text-align: right; }
+.wf-hi { font-weight: 600; }
+.wf-bar { position: relative; height: 0.35rem; border-radius: 1rem; background: rgba(255,255,255,0.1); }
+.wf-bar i { position: absolute; top: 0; bottom: 0; border-radius: 1rem; background: linear-gradient(90deg, #7cc4ff, #f5c04a); }
+.wf-cols > * { min-width: 0; }               /* let the hour strip scroll instead of widening the page */
+#modal.full .sheet { overflow-x: hidden; }
+.kiosk #modal.full .sheet { scrollbar-width: none; }
+.kiosk .wf-hours { scrollbar-width: none; }
+html.modal-full { overflow: hidden; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .wf-left .wf-now { margin-top: 2.5rem; }
+  .wf-day { padding: 0.55rem 0; }
+}

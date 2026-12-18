@@ -230,6 +230,56 @@ function renderClock() {
   $("#night-clock").textContent = fmtTime(now);
 }
 
+// ---------- full-screen weather (tap the Weather card) ----------
+// Like a phone weather app: now, the next 24 hours, and 10 days with a
+// low-to-high bar. Uses the forecast the Pi already downloads every 10 minutes.
+function weatherFull() {
+  const w = state.weather;
+  if (!w) return;
+  const c = w.current, today = w.daily[0], cw = wx(c.code, c.is_day);
+  const lo = Math.min(...w.daily.map((d) => d.lo)), hi = Math.max(...w.daily.map((d) => d.hi)), span = Math.max(1, hi - lo);
+  const hours = w.hourly.slice(0, 25).map((h, i) => `
+    <div class="wf-hour">
+      <small>${i === 0 ? "Now" : fmtShortTime(new Date(h.time))}</small>
+      ${wxIcon(wx(h.code, h.is_day).kind)}
+      <span class="wf-pop">${h.precip >= 10 ? h.precip + "%" : ""}</span>
+      <b>${h.temp}°</b>
+    </div>`).join("");
+  const days = w.daily.map((d, i) => {
+    const date = new Date(d.date + "T12:00");
+    const name = i === 0 ? "Today" : date.toLocaleDateString(LOCALE, { weekday: "short" });
+    const left = ((d.lo - lo) / span) * 100, width = ((d.hi - d.lo) / span) * 100;
+    return `<div class="wf-day">
+      <span class="wf-dname">${name}</span>
+      <span class="wf-dico">${wxIcon(wx(d.code).kind)}<span class="wf-pop">${d.precip >= 10 ? d.precip + "%" : ""}</span></span>
+      <span class="wf-lo">${d.lo}°</span>
+      <span class="wf-bar"><i style="left:${left}%;width:${Math.max(width, 3)}%"></i></span>
+      <span class="wf-hi">${d.hi}°</span>
+    </div>`;
+  }).join("");
+  const t = (iso) => fmtTime(new Date(iso));
+  openModal(`
+    <div class="wf">
+      <button class="icon-btn wf-close" data-action="close" aria-label="Close">${icon("x")}</button>
+      <div class="wf-cols">
+      <div class="wf-left">
+      <div class="wf-now">
+        ${wxIcon(cw.kind, "wx wf-big-ico")}
+        <div class="wf-temp">${c.temp}°</div>
+        <div class="wf-label">${cw.label}</div>
+        <div class="muted">H: ${today.hi}°  L: ${today.lo}° · Feels like ${c.feels}°</div>
+        <div class="muted wf-sun">Sunrise ${t(today.sunrise)} · Sunset ${t(today.sunset)}</div>
+      </div>
+        <section class="wf-card"><h3>Next 24 hours</h3><div class="wf-hours">${hours}</div></section>
+      </div>
+        <section class="wf-card"><h3>10-day forecast</h3>${days}</section>
+      </div>
+    </div>`);
+  $("#modal").classList.add("full");
+  document.documentElement.classList.add("modal-full");   // no page scrollbar behind it
+  state.weatherOpen = true;
+}
+
 // ---------- rendering: home cards ----------
 function weatherCard() {
   const w = state.weather;
@@ -237,7 +287,7 @@ function weatherCard() {
   const c = w.current, d = w.daily[0], cw = wx(c.code, c.is_day);
   const hours = [2, 5, 8].map((i) => w.hourly[i]).filter(Boolean);
   return `
-  <section class="card" data-action="goto" data-tab-target="calendar">
+  <section class="card tappable" data-action="weather-open">
     <div class="card-h"><h2>Weather</h2>${wxIcon(cw.kind, "wx w-ico")}</div>
     <div class="w-now"><div class="w-temp">${c.temp}°F</div></div>
     <div class="w-desc muted">${cw.label} · High ${d.hi}° / Low ${d.lo}°${d.precip >= 20 ? ` · ${d.precip}% rain` : ""}</div>
@@ -933,7 +983,12 @@ function openModal(html) {
   m.innerHTML = `<div class="sheet">${html}</div>`;
   m.hidden = false;
 }
-function closeModal() { $("#modal").hidden = true; $("#modal").innerHTML = ""; if (renderPending) render(); }
+function closeModal() {
+  $("#modal").hidden = true; $("#modal").innerHTML = ""; $("#modal").classList.remove("full");
+  document.documentElement.classList.remove("modal-full");
+  state.weatherOpen = false;
+  if (renderPending) render();
+}
 
 function recipeView(day) {
   const m = state.meals[day];
@@ -1044,6 +1099,7 @@ document.addEventListener("click", (ev) => {
       if (confirm("Delete this photo?")) { closeModal(); act(() => api(`/api/recipe-photos/${el.dataset.name}`, { method: "DELETE" })); }
       break;
     case "goto": state.tab = el.dataset.tabTarget; render(); break;
+    case "weather-open": weatherFull(); break;
     case "more-open": state.morePage = el.dataset.page; render(); window.scrollTo(0, 0); break;
     case "more-back": state.morePage = null; render(); window.scrollTo(0, 0); break;
     case "wb-color": wb.color = el.dataset.c; wb.erase = false; render(); break;
@@ -1154,6 +1210,7 @@ if (KIOSK) {
   // Drift back to Home after 2 minutes without a touch.
   setInterval(() => {
     const cooking = state.tab === "meals" && state.recipeOpen;
+    if (state.weatherOpen && Date.now() - lastTouch > 120000) closeModal();
     if (state.tab !== "home" && !cooking && Date.now() - lastTouch > 120000 && $("#modal").hidden) { state.tab = "home"; render(); }
   }, 10000);
   // Reload the page once a night (picks up code updates, clears any leaks).
@@ -1413,6 +1470,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   render();
   if (h === "pick" && arg) mealEditor(arg);
   if (h === "grocery") groceryBuilder();
+  if (h === "weather") weatherFull();
   setInterval(pollRev, 4000);
   setInterval(async () => { await loadWeather(); render(); }, 10 * 60 * 1000);
   setInterval(async () => { await Promise.all([loadEvents(), loadMonth()]); render(); }, 5 * 60 * 1000);

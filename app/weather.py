@@ -22,7 +22,7 @@ async def get() -> dict:
         "temperature_unit": "fahrenheit",
         "wind_speed_unit": "mph",
         "timezone": "America/New_York",
-        "forecast_days": 7,
+        "forecast_days": 10,
     }
     try:
         async with httpx.AsyncClient(timeout=10) as client:
