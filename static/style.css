@@ -342,3 +342,18 @@ select { width: 100%; }
 #slide-next { margin-top: 0.4rem; font-size: 1.15rem; color: #e8eef7; }
 #slide-next i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.45rem; }
 html.slideshow-on { overflow: hidden; }
+
+/* ---------- on-screen keyboard (wall screen) ---------- */
+#kb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; background: #0b111b; border-top: 1px solid var(--line);
+  padding: 0.5rem 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.45rem; touch-action: none; user-select: none; }
+#kb[hidden] { display: none; }
+.kb-row { display: flex; gap: 0.45rem; }
+.kb-key { flex: 1; height: 3.4rem; border: 0; border-radius: 0.7rem; background: var(--card-2); color: var(--text);
+  font-size: 1.35rem; font-family: inherit; cursor: pointer; }
+.kb-key:active { background: var(--line); }
+.kb-shift.on { background: var(--blue); color: #fff; }
+.kb-back, .kb-shift, .kb-hide { background: var(--card); }
+.kb-space { flex: 5; }
+.kb-enter { flex: 2; background: var(--blue); color: #fff; font-size: 1.1rem; font-weight: 600; }
+body.kb-open #view { padding-bottom: 22rem; }
+body.kb-open #modal { align-items: start; padding-bottom: 22rem; }

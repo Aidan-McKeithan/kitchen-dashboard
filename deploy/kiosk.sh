@@ -9,15 +9,13 @@ for i in $(seq 1 60); do
 done
 
 # --password-store=basic: without it Chromium can hang waiting for the desktop keyring.
-# --enable-wayland-ime + text-input v3: lets a touchscreen's on-screen keyboard
-# (squeekboard) pop up when a text box is tapped. Harmless without a touchscreen.
+# Touchscreens: the page draws its own keyboard (static/app.js). The desktop's
+# squeekboard can't be used: it ends up hidden behind the fullscreen window.
 # A separate profile folder keeps kiosk settings apart from normal browsing.
 exec chromium \
   --kiosk \
   --ozone-platform=wayland \
   --password-store=basic \
-  --enable-wayland-ime \
-  --wayland-text-input-version=3 \
   --no-first-run \
   --noerrdialogs \
   --disable-infobars \

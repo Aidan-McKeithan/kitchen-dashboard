@@ -1112,6 +1112,87 @@ if (KIOSK) {
   setInterval(() => { const n = new Date(); if (n.getHours() === 3 && n.getMinutes() === 30) location.reload(); }, 60000);
 }
 
+// ---------- on-screen keyboard (wall screen, finger taps only) ----------
+// The desktop's own keyboard gets hidden behind the fullscreen kiosk window,
+// so the page draws its own. It only appears when a text box is tapped with a
+// finger, so a mouse (or a phone, which has its own keyboard) never sees it.
+const KB_ROWS = [
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+  ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+  ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'"],
+  ["shift", "z", "x", "c", "v", "b", "n", "m", "-", "back"],
+  ["hide", ",", "space", ".", "enter"],
+];
+const kb = { el: null, target: null, shift: false, lastPointer: "mouse" };
+const kbTypes = new Set(["text", "search", "url", "number", ""]);
+
+function kbBuild() {
+  kb.el = document.createElement("div");
+  kb.el.id = "kb";
+  kb.el.hidden = true;
+  document.body.appendChild(kb.el);
+  // pointerdown + preventDefault: pressing a key must not take focus away from the text box
+  kb.el.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    const k = ev.target.closest("[data-k]");
+    if (k) kbPress(k.dataset.k);
+  });
+}
+function kbDraw() {
+  const label = { shift: "⇧", back: "⌫", hide: "⌄", space: " ", enter: "Enter" };
+  kb.el.innerHTML = KB_ROWS.map((row) => `<div class="kb-row">${row.map((k) => {
+    const txt = label[k] ?? (kb.shift ? k.toUpperCase() : k);
+    return `<button class="kb-key kb-${k.length > 1 ? k : "ch"} ${k === "shift" && kb.shift ? "on" : ""}" data-k="${esc(k)}">${esc(txt)}</button>`;
+  }).join("")}</div>`).join("");
+}
+function kbShow(input) {
+  kb.target = input;
+  kb.shift = !input.value;                                  // capitalize the first letter
+  kbDraw();
+  kb.el.hidden = false;
+  document.body.classList.add("kb-open");
+  setTimeout(() => input.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+}
+function kbHide() {
+  if (!kb.el || kb.el.hidden) return;
+  kb.el.hidden = true;
+  kb.target = null;
+  document.body.classList.remove("kb-open");
+}
+function kbPress(k) {
+  const t = kb.target;
+  if (!t) return;
+  if (k === "hide") { t.blur(); kbHide(); return; }
+  if (k === "shift") { kb.shift = !kb.shift; kbDraw(); return; }
+  if (k === "enter") {
+    if (t.tagName === "TEXTAREA") k = "\n";
+    else { const f = t.form; t.blur(); kbHide(); if (f) f.requestSubmit(); return; }
+  }
+  const s = t.selectionStart ?? t.value.length, e = t.selectionEnd ?? s;
+  if (k === "back") {
+    if (s === e && s > 0) t.setRangeText("", s - 1, s, "end"); else t.setRangeText("", s, e, "end");
+  } else {
+    const ch = k === "space" ? " " : (kb.shift ? k.toUpperCase() : k);
+    t.setRangeText(ch, s, e, "end");
+    if (kb.shift) { kb.shift = false; kbDraw(); }
+  }
+  t.dispatchEvent(new Event("input", { bubbles: true }));   // live search etc. see the change
+}
+
+if (KIOSK) {
+  kbBuild();
+  document.addEventListener("pointerdown", (ev) => { if (!kb.el.contains(ev.target)) kb.lastPointer = ev.pointerType; }, true);
+  document.addEventListener("focusin", (ev) => {
+    const t = ev.target;
+    const typeable = t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && kbTypes.has(t.getAttribute("type") || ""));
+    if (typeable && kb.lastPointer === "touch") kbShow(t); else if (!typeable) kbHide();
+  });
+  document.addEventListener("focusout", () => setTimeout(() => {
+    const a = document.activeElement;
+    if (!a || (a.tagName !== "INPUT" && a.tagName !== "TEXTAREA")) kbHide();
+  }, 100));
+}
+
 // ---------- slideshow (wall screen only) ----------
 // After N minutes with no touch, cross-fade through the household's photos
 // (shuffled). A tap anywhere goes back to Home. Night mode wins over it.
@@ -1122,6 +1203,7 @@ function slideshowWanted() {
   return KIOSK && s.slideshow_enabled === "1" && state.slides.length > 0
     && Date.now() - lastTouch > (+s.slideshow_idle_min || 10) * 60000
     && $("#modal").hidden && $("#night").hidden
+    && !(kb.el && !kb.el.hidden)
     && !(state.tab === "meals" && state.recipeOpen);     // don't cover a recipe someone is cooking from
 }
 
