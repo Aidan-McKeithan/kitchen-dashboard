@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up recipe box to GitHub
+Description=Back up household data to GitHub
 
 [Service]
 Type=oneshot

@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly recipe backup (2:30 AM)
+Description=Nightly household data backup (2:30 AM)
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

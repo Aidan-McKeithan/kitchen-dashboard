@@ -1,10 +1,23 @@
 #!/bin/sh
-# Nightly: if recipes/recipes.json changed (edited in the app), commit and push it to GitHub.
-# Run by the kitchen-backup.timer user unit. Only touches the recipe file.
-cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
-if git diff --quiet -- recipes/recipes.json && git diff --cached --quiet -- recipes/recipes.json; then
-  echo "recipes unchanged"; exit 0
-fi
-git add recipes/recipes.json
-git commit -q -m "Nightly recipe backup $(date +%F)" -- recipes/recipes.json
-git push -q && echo "recipes backed up"
+# Nightly backup of this household's data/ folder (recipes, lists, meals, photos)
+# to the `data` branch of the household's own private GitHub repo.
+# data/ is its own git repo (install.sh sets it up). Run by kitchen-backup.timer.
+set -e
+cd "$(dirname "$(readlink -f "$0")")/../data"
+[ -d .git ] || { echo "data/ is not a git repo; run deploy/install.sh"; exit 1; }
+
+# The live SQLite file can change mid-copy, so back up a plain-text dump instead.
+../.venv/bin/python - <<'EOF'
+import os, sqlite3
+db = sqlite3.connect("dashboard.db")
+with open("dashboard.sql.tmp", "w") as f:
+    for line in db.iterdump():
+        f.write(line + "\n")
+db.close()
+os.replace("dashboard.sql.tmp", "dashboard.sql")
+EOF
+
+git add -A
+if git diff --cached --quiet; then echo "data unchanged"; exit 0; fi
+git commit -q -m "Backup $(date +%F)"
+git push -q origin HEAD:data && echo "data backed up"
