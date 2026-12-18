@@ -174,6 +174,9 @@ def _friendly(e: Exception) -> str:
 
     if isinstance(e, anthropic.AuthenticationError):
         return "The Claude API key isn't working."
+    if isinstance(e, anthropic.APIStatusError) and "credit balance" in str(e).lower():
+        return ("Out of Claude credit. Add credit at console.anthropic.com, then open the photo "
+                "and tap \"Make recipe from this\". Your photo is saved.")
     if isinstance(e, anthropic.PermissionDeniedError):
         return "The Claude account needs credit or permission."
     if isinstance(e, anthropic.RateLimitError):
