@@ -166,7 +166,7 @@ async function loadRecipes() {
 async function loadSlides() {
   try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
 }
-async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides()]); }
+async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard()]); }
 
 // Ask the server "has anything changed?" — cheap, so we can do it often.
 async function pollRev() {
@@ -846,6 +846,7 @@ function settingsView() {
       <span class="${c.ok ? "green" : "muted"}">${c.ok ? "Connected" : esc(c.error || "Not loaded")}</span></div>`).join("");
   return `
   <div class="page-h"><h2>More</h2></div>
+  ${whiteboardCard()}
   ${slideshowCard()}
   ${iconCard()}
   <section class="card">
@@ -888,6 +889,8 @@ function render() {
   }
   renderPending = false;
   $("#view").innerHTML = VIEWS[state.tab]();
+  const slot = $("#wb-slot");
+  if (slot) slot.appendChild(wb.canvas);   // the whiteboard canvas survives re-renders
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
 }
 
@@ -1008,6 +1011,16 @@ document.addEventListener("click", (ev) => {
       if (confirm("Delete this photo?")) { closeModal(); act(() => api(`/api/recipe-photos/${el.dataset.name}`, { method: "DELETE" })); }
       break;
     case "goto": state.tab = el.dataset.tabTarget; render(); break;
+    case "wb-color": wb.color = el.dataset.c; wb.erase = false; render(); break;
+    case "wb-erase": wb.erase = !wb.erase; render(); break;
+    case "wb-clear":
+      if (confirm("Clear the whole whiteboard?")) {
+        clearTimeout(wb.saveTimer); wb.dirty = false;
+        wb.ctx.globalCompositeOperation = "source-over";
+        wb.ctx.clearRect(0, 0, WB_W, WB_H);
+        act(async () => { wb.v = (await api("/api/whiteboard", { method: "DELETE" })).v; });
+      }
+      break;
     case "slideshow-toggle":
       act(() => api("/api/settings", { method: "PUT", body: { slideshow_enabled: state.settings.slideshow_enabled === "1" ? "0" : "1" } }));
       break;
@@ -1111,6 +1124,92 @@ if (KIOSK) {
   // Reload the page once a night (picks up code updates, clears any leaks).
   setInterval(() => { const n = new Date(); if (n.getHours() === 3 && n.getMinutes() === 30) location.reload(); }, 60000);
 }
+
+// ---------- whiteboard (More tab) ----------
+// One shared drawing per household. The canvas element lives outside render()
+// (it's moved into #wb-slot after each render) so syncing never wipes a stroke.
+// Saved as a PNG a moment after drawing stops; other screens pick it up via rev.
+const WB_W = 1600, WB_H = 900;
+const WB_COLORS = ["#f3f6fb", "#f5c04a", "#f06595", "#5b9cf5", "#7ee0a5", "#ff7b7b"];
+const wb = { canvas: null, ctx: null, v: null, color: WB_COLORS[0], erase: false, drawing: false, dirty: false, saveTimer: null, last: null };
+
+function wbInit() {
+  const c = document.createElement("canvas");
+  c.width = WB_W; c.height = WB_H; c.className = "wb-canvas";
+  wb.canvas = c; wb.ctx = c.getContext("2d");
+  c.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    c.setPointerCapture(e.pointerId);
+    wb.drawing = true; wb.last = wbPt(e); wbDot(wb.last);
+  });
+  c.addEventListener("pointermove", (e) => {
+    if (!wb.drawing) return;
+    for (const ce of (e.getCoalescedEvents?.() || [e])) { const p = wbPt(ce); wbLine(wb.last, p); wb.last = p; }
+  });
+  const end = () => {
+    if (!wb.drawing) return;
+    wb.drawing = false; wb.dirty = true;
+    clearTimeout(wb.saveTimer); wb.saveTimer = setTimeout(wbSave, 1500);
+  };
+  c.addEventListener("pointerup", end);
+  c.addEventListener("pointercancel", end);
+}
+function wbPt(e) {
+  const r = wb.canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * WB_W / r.width, y: (e.clientY - r.top) * WB_H / r.height };
+}
+function wbPen() {
+  const x = wb.ctx;
+  x.globalCompositeOperation = wb.erase ? "destination-out" : "source-over";
+  x.strokeStyle = x.fillStyle = wb.color;
+  x.lineWidth = wb.erase ? 40 : 6;
+  x.lineCap = x.lineJoin = "round";
+  return x;
+}
+function wbLine(a, b) { const x = wbPen(); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); }
+function wbDot(p) { const x = wbPen(); x.beginPath(); x.arc(p.x, p.y, x.lineWidth / 2, 0, Math.PI * 2); x.fill(); }
+async function wbSave() {
+  if (wb.drawing) { wb.saveTimer = setTimeout(wbSave, 1500); return; }
+  wb.dirty = false;                       // drawing again during the upload sets it back and saves again
+  const blob = await new Promise((r) => wb.canvas.toBlob(r, "image/png"));
+  const fd = new FormData();
+  fd.append("file", blob, "whiteboard.png");
+  try {
+    const res = await fetch("/api/whiteboard", { method: "PUT", body: fd });
+    if (!res.ok) throw new Error(res.status);
+    wb.v = (await res.json()).v;
+  } catch { wb.dirty = true; toast("Couldn't save the whiteboard"); }
+}
+async function loadWhiteboard() {
+  try {
+    const { v } = await api("/api/whiteboard");
+    if (v === wb.v || wb.drawing || wb.dirty) return;   // never overwrite a drawing in progress
+    wb.v = v;
+    wb.ctx.globalCompositeOperation = "source-over";
+    if (!v) { wb.ctx.clearRect(0, 0, WB_W, WB_H); return; }
+    const img = new Image();
+    img.onload = () => {
+      if (wb.drawing || wb.dirty) return;
+      wb.ctx.globalCompositeOperation = "source-over";
+      wb.ctx.clearRect(0, 0, WB_W, WB_H);
+      wb.ctx.drawImage(img, 0, 0, WB_W, WB_H);
+    };
+    img.src = `/whiteboard.png?v=${v}`;
+  } catch {}
+}
+function whiteboardCard() {
+  return `<section class="card">
+    <div class="card-h"><h2>Whiteboard</h2></div>
+    <div class="wb-tools">
+      ${WB_COLORS.map((c) => `<button class="wb-color ${!wb.erase && wb.color === c ? "on" : ""}" style="background:${c}" data-action="wb-color" data-c="${c}" aria-label="Pen color"></button>`).join("")}
+      <button class="btn ${wb.erase ? "on" : ""}" data-action="wb-erase">Eraser</button>
+      <span class="spacer"></span>
+      <button class="btn danger" data-action="wb-clear">${icon("trash")} Clear</button>
+    </div>
+    <div id="wb-slot" class="wb-slot"></div>
+  </section>`;
+}
+wbInit();
 
 // ---------- on-screen keyboard (wall screen, finger taps only) ----------
 // The desktop's own keyboard gets hidden behind the fullscreen kiosk window,

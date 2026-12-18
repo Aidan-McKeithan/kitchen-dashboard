@@ -101,3 +101,33 @@ def save_icon(data: bytes) -> None:
 def delete_icon() -> None:
     for size in (512, 180):
         (DATA / f"app-icon-{size}.png").unlink(missing_ok=True)
+
+
+# ---------- whiteboard ----------
+# One drawing per household: data/whiteboard.png (transparent PNG; the page
+# draws it on a dark background). Saved by the page a moment after drawing stops.
+WHITEBOARD = DATA / "whiteboard.png"
+
+
+def whiteboard_version() -> int:
+    return WHITEBOARD.stat().st_mtime_ns // 1000 if WHITEBOARD.exists() else 0  # microseconds: fits a JS number exactly
+
+
+def save_whiteboard(data: bytes) -> int:
+    if len(data) > 5 * 1024 * 1024:
+        raise ValueError("drawing is too large")
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.format != "PNG" or img.size[0] > 4000 or img.size[1] > 4000:
+            raise ValueError
+    except Exception:
+        raise ValueError("that isn't a whiteboard drawing")
+    DATA.mkdir(exist_ok=True)
+    tmp = WHITEBOARD.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(WHITEBOARD)   # swap in whole, so a reader never sees half a file
+    return whiteboard_version()
+
+
+def clear_whiteboard() -> None:
+    WHITEBOARD.unlink(missing_ok=True)

@@ -427,6 +427,36 @@ def delete_icon():
     return {"ok": True}
 
 
+# ---------- whiteboard ----------
+@app.get("/api/whiteboard")
+def whiteboard_info():
+    return {"v": gallery.whiteboard_version()}
+
+
+@app.get("/whiteboard.png", include_in_schema=False)
+def whiteboard_png():
+    if not gallery.WHITEBOARD.exists():
+        raise HTTPException(404)
+    return FileResponse(gallery.WHITEBOARD, media_type="image/png")
+
+
+@app.put("/api/whiteboard")
+def save_whiteboard(file: UploadFile = File(...)):
+    try:
+        v = gallery.save_whiteboard(file.file.read(5 * 1024 * 1024 + 1))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.rev += 1
+    return {"v": v}
+
+
+@app.delete("/api/whiteboard")
+def clear_whiteboard():
+    gallery.clear_whiteboard()
+    db.rev += 1
+    return {"v": 0}
+
+
 # ---------- reading photos into recipes (Claude) ----------
 @app.get("/api/recipe-reads")
 def list_recipe_reads():

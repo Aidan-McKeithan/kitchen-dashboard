@@ -357,3 +357,14 @@ html.slideshow-on { overflow: hidden; }
 .kb-enter { flex: 2; background: var(--blue); color: #fff; font-size: 1.1rem; font-weight: 600; }
 body.kb-open #view { padding-bottom: 22rem; }
 body.kb-open #modal { align-items: start; padding-bottom: 22rem; }
+
+/* ---------- whiteboard ---------- */
+.wb-tools { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.7rem; }
+.wb-tools .spacer { flex: 1; }
+.wb-tools .btn.on { background: var(--blue); color: #fff; }
+.wb-color { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+.wb-color.on { border-color: var(--bg); box-shadow: 0 0 0 3px #fff; }
+/* fits on the wall screen without scrolling: never taller than the space under the toolbar */
+.wb-slot { background: #0b111b; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden;
+  max-width: calc((100dvh - 17rem) * 16 / 9); margin: 0 auto; }
+.wb-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; touch-action: none; cursor: crosshair; }
