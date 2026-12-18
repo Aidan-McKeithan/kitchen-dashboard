@@ -368,3 +368,15 @@ body.kb-open #modal { align-items: start; padding-bottom: 22rem; }
 .wb-slot { background: #0b111b; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden;
   max-width: calc((100dvh - 17rem) * 16 / 9); margin: 0 auto; }
 .wb-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; touch-action: none; cursor: crosshair; }
+
+/* ---------- More tab menu ---------- */
+.more-menu { padding: 0.4rem; }
+.more-item { display: flex; align-items: center; gap: 0.9rem; width: 100%; background: none; border: 0; color: var(--text);
+  padding: 0.9rem 0.8rem; border-radius: 0.9rem; cursor: pointer; text-align: left; font: inherit; }
+.more-item + .more-item { border-top: 1px solid var(--line); border-radius: 0; }
+.more-item:active { background: var(--card-2); }
+.more-ico { width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: var(--card-2); display: grid; place-items: center; color: var(--title); flex: none; }
+.more-txt { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+.more-txt b { font-size: 1.1rem; font-weight: 600; }
+.more-txt small { font-size: 0.9rem; }
+.more-chev { color: var(--muted); }

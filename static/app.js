@@ -25,6 +25,7 @@ const state = {
   showAllPhotos: false,
   hostname: "",                                      // this Pi's network name (Settings help)
   reader: { enabled: false, jobs: [] },             // Claude reading photos into recipes
+  morePage: null,                                     // which page of the More tab is open (null = the menu)
   slides: [], icon: false, iconV: 0,                  // slideshow photos + custom app icon (More tab)
   slideMsg: "",                                       // "Uploading 3 of 12…" for slideshow photos
   recipes: [], sections: [], pantry: [],              // recipe box (from /api/recipes)
@@ -99,6 +100,9 @@ const ICONS = {
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
 };
 const icon = (name, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -837,43 +841,72 @@ async function saveIcon() {
   toast("Icon saved. Now re-add it to your home screen.");
 }
 
+// More tab = a menu; each item opens its own page (state.morePage).
+const MORE_ITEMS = [
+  { id: "whiteboard", title: "Whiteboard", sub: "Draw or write notes", ico: "edit" },
+  { id: "slideshow", title: "Slideshow", sub: "Photos when the screen is idle", ico: "image" },
+  { id: "icon", title: "App icon", sub: "Picture on your phone's home screen", ico: "phone", phoneOnly: true },
+  { id: "night", title: "Night mode", sub: "Screen off overnight", ico: "moon" },
+  { id: "pantry", title: "Pantry staples", sub: "Left off the grocery list", ico: "meals", phoneOnly: true },
+  { id: "calendars", title: "Calendars", sub: "Which calendars are connected", ico: "calendar" },
+  { id: "phone", title: "Use it from your phone", sub: "The address to save", ico: "home" },
+];
+
 function settingsView() {
-  const s = state.settings;
-  const on = s.night_enabled === "1";
-  const host = location.host;
-  const cals = state.calendars.map((c) => `
-    <div class="set-row"><span class="legend"><span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span></span>
-      <span class="${c.ok ? "green" : "muted"}">${c.ok ? "Connected" : esc(c.error || "Not loaded")}</span></div>`).join("");
-  return `
-  <div class="page-h"><h2>More</h2></div>
-  ${whiteboardCard()}
-  ${slideshowCard()}
-  ${iconCard()}
-  <section class="card">
+  const page = MORE_ITEMS.find((m) => m.id === state.morePage && !(KIOSK && m.phoneOnly));
+  if (!page) {
+    return `<div class="page-h"><h2>More</h2></div>
+    <section class="card more-menu">${MORE_ITEMS.filter((m) => !(KIOSK && m.phoneOnly)).map((m) => `
+      <button class="more-item" data-action="more-open" data-page="${m.id}">
+        <span class="more-ico">${icon(m.ico)}</span>
+        <span class="more-txt"><b>${esc(m.title)}</b><small class="muted">${esc(m.sub)}</small></span>
+        ${icon("right", "more-chev")}
+      </button>`).join("")}
+    </section>`;
+  }
+  const body = {
+    whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard,
+    pantry: pantryCard, calendars: calendarsCard, phone: phoneCard,
+  }[page.id]();
+  return `<div class="page-h"><button class="btn" data-action="more-back">${icon("left")} More</button></div>${body}`;
+}
+
+function nightCard() {
+  const s = state.settings, on = s.night_enabled === "1";
+  return `<section class="card">
     <div class="card-h"><h2>Night mode</h2></div>
     <div class="muted" style="font-size:.9rem;margin-bottom:.4rem">The wall screen goes black overnight. Tap it to wake for 2 minutes.</div>
     <div class="set-row"><span>Enabled</span><button class="switch ${on ? "on" : ""}" data-action="night-toggle" aria-label="Night mode"></button></div>
     <div class="set-row"><span>Screen off at</span><input type="time" data-setting="night_start" value="${esc(s.night_start)}"></div>
     <div class="set-row"><span>Screen on at</span><input type="time" data-setting="night_end" value="${esc(s.night_end)}"></div>
-  </section>
-  ${KIOSK ? "" : `<section class="card">
+  </section>`;
+}
+function pantryCard() {
+  return `<section class="card">
     <div class="card-h"><h2>Pantry staples</h2></div>
     <div class="muted" style="font-size:.9rem;margin-bottom:.5rem">Things you always have. The grocery list leaves these unticked. One per line.</div>
-    <textarea data-pantry rows="6" style="width:100%">${esc(state.pantry.join("\n"))}</textarea>
+    <textarea data-pantry rows="10" style="width:100%">${esc(state.pantry.join("\n"))}</textarea>
     <button class="btn" style="margin-top:.5rem" data-action="save-pantry">Save pantry staples</button>
-  </section>`}
-  <section class="card">
+  </section>`;
+}
+function calendarsCard() {
+  const cals = state.calendars.map((c) => `
+    <div class="set-row"><span class="legend"><span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span></span>
+      <span class="${c.ok ? "green" : "muted"}">${c.ok ? "Connected" : esc(c.error || "Not loaded")}</span></div>`).join("");
+  return `<section class="card">
     <div class="card-h"><h2>Calendars</h2></div>
     ${cals || `<div class="empty">No calendars configured</div>`}
     <div class="muted" style="font-size:.85rem;margin-top:.5rem">Calendars are set in the <code>.env</code> file on the Pi.</div>
-  </section>
-  <section class="card">
+  </section>`;
+}
+function phoneCard() {
+  return `<section class="card">
     <div class="card-h"><h2>Use it from your phone</h2></div>
     <div style="line-height:1.6"><code style="font-size:1.1rem">http://${esc(state.hostname)}:8000</code><br>
     <span class="muted" style="font-size:.9rem">Works at home <b>and</b> away while the Tailscale app is on. Open it in Safari → Share →
     <b>Add to Home Screen</b>. One icon is all you need.</span><br>
     <span class="muted" style="font-size:.85rem">If Tailscale is off, at home only: <code>http://${esc(state.hostname)}.local:8000</code></span></div>
-    <div class="muted" style="font-size:.85rem;margin-top:.5rem">You're connected to <code>${esc(host)}</code></div>
+    <div class="muted" style="font-size:.85rem;margin-top:.5rem">You're connected to <code>${esc(location.host)}</code></div>
   </section>`;
 }
 
@@ -922,7 +955,7 @@ async function act(fn) {
 
 document.addEventListener("click", (ev) => {
   const tabBtn = ev.target.closest(".tabs button");
-  if (tabBtn) { state.tab = tabBtn.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (tabBtn) { state.tab = tabBtn.dataset.tab; state.morePage = null; render(); window.scrollTo(0, 0); return; }
 
   if (ev.target.id === "modal") { closeModal(); return; }
 
@@ -1011,6 +1044,8 @@ document.addEventListener("click", (ev) => {
       if (confirm("Delete this photo?")) { closeModal(); act(() => api(`/api/recipe-photos/${el.dataset.name}`, { method: "DELETE" })); }
       break;
     case "goto": state.tab = el.dataset.tabTarget; render(); break;
+    case "more-open": state.morePage = el.dataset.page; render(); window.scrollTo(0, 0); break;
+    case "more-back": state.morePage = null; render(); window.scrollTo(0, 0); break;
     case "wb-color": wb.color = el.dataset.c; wb.erase = false; render(); break;
     case "wb-erase": wb.erase = !wb.erase; render(); break;
     case "wb-clear":
