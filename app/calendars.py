@@ -133,7 +133,7 @@ def status() -> list[dict]:
             "name": c["name"],
             "color": c["color"],
             "live": is_live,                                       # through the Google API (fast)
-            "writable": is_live and lv["role"] in ("owner", "writer"),
+            "writable": is_live and lv["writable"],
             "ok": is_live or (c["cal"] is not None and c["error"] is None),
             "error": None if is_live else c["error"],
             "fetched": c["fetched"] if c["cal"] is not None else None,

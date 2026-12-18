@@ -1,30 +1,23 @@
-"""Google Calendar API: near-live events + adding events from the dashboard.
+"""Google Calendar through a personal Apps Script: near-live events + adding events.
 
-Why: Google only refreshes the private iCal links every few hours. Through the
-API, changes show up within about a minute, and we can create events.
+Why: Google only refreshes the private iCal links every few hours. A tiny
+script in each person's own Google account (script.google.com, free) can read
+their calendars live and add events. Because it's their own script running as
+them, there's no OAuth app to publish or verify, and access doesn't expire.
 
-Setup (once): a free Google Cloud project with the Calendar API enabled and a
-"Desktop app" OAuth client. Its id/secret go in .env as GOOGLE_CLIENT_ID /
-GOOGLE_CLIENT_SECRET. Then each person signs in once from the More tab.
+Connecting (More > Calendars on a computer): the dashboard shows the script
+with a random secret token baked in; the person pastes it into a new Apps
+Script project, deploys it as a web app ("Execute as: me", "Anyone"), and
+pastes the web-app link back. The link + token are saved in
+secrets/google.json (chmod 600, gitignored, NOT in data/, never on GitHub).
 
-How sign-in works without a public website: Google sends the browser back to
-http://localhost:8000/oauth/callback. On the Pi itself that just works. On a
-phone that address doesn't load, so the page asks you to copy the address of
-that failed page and paste it into the dashboard, which finishes the sign-in.
-
-Tokens are saved in secrets/google.json (chmod 600, gitignored, NOT in data/,
-so they never go to GitHub). Losing it only means signing in again.
-
-Calendars keep their .env entries: a CAL<n>_URL that is a Google iCal link has
-the calendar's id in it. If a signed-in account can read that calendar, the
-dashboard uses the API for it; otherwise it keeps using the iCal link.
+Calendars keep their .env entries: a CAL<n>_URL that is a Google iCal link
+contains the calendar's id. If a connected account's script can see that
+calendar, the dashboard reads it live; otherwise it keeps the iCal link.
 """
 import asyncio
-import base64
 import datetime as dt
-import hashlib
 import json
-import os
 import secrets
 import time
 import urllib.parse
@@ -34,29 +27,81 @@ import httpx
 
 BASE = Path(__file__).resolve().parent.parent
 TOKENS = BASE / "secrets" / "google.json"
-REDIRECT = "http://localhost:8000/oauth/callback"
-SCOPES = "openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events"
-API = "https://www.googleapis.com/calendar/v3"
 EVENTS_TTL = 60          # seconds an events download is reused
 LIST_TTL = 1800          # how often to re-check which calendars each account can see
+SCRIPT_VERSION = 1
 
-_pending: dict[str, tuple[str, float]] = {}   # sign-in state -> (PKCE verifier, created)
-_access: dict[str, tuple[str, float]] = {}    # email -> (access token, expires at)
-_cal_map: dict[str, dict] = {}                # calendar id -> {"account", "role"}
+# What people paste into script.google.com. TOKEN is filled in per connection.
+SCRIPT = r"""// Kitchen Dashboard calendar helper (v%(version)d). Lets your kitchen dashboard read
+// your Google calendars right away and add events. Runs only as you, in your account.
+const TOKEN = "%(token)s";
+
+function doGet(e) { return handle_(e.parameter); }
+function doPost(e) { return handle_(JSON.parse(e.postData.contents)); }
+
+function handle_(p) {
+  if (p.token !== TOKEN) return out_({ error: "bad token" });
+  try {
+    if (p.action === "calendars") {
+      return out_({
+        email: Session.getEffectiveUser().getEmail(),
+        calendars: CalendarApp.getAllCalendars().map(function (c) {
+          return { id: c.getId(), name: c.getName(), owned: c.isOwnedByMe() };
+        }),
+      });
+    }
+    if (p.action === "events") {
+      var start = new Date(p.start), end = new Date(p.end), result = {};
+      String(p.ids).split(",").forEach(function (id) {
+        var cal = CalendarApp.getCalendarById(id);
+        if (!cal) return;
+        result[id] = cal.getEvents(start, end).map(function (ev) {
+          var allDay = ev.isAllDayEvent();
+          return {
+            title: ev.getTitle(), location: ev.getLocation(), all_day: allDay,
+            start: allDay ? ymd_(ev.getAllDayStartDate()) : ev.getStartTime().toISOString(),
+            end: allDay ? ymd_(ev.getAllDayEndDate()) : ev.getEndTime().toISOString(),
+          };
+        });
+      });
+      return out_({ events: result });
+    }
+    if (p.action === "add") {
+      var cal = CalendarApp.getCalendarById(p.id);
+      if (!cal) return out_({ error: "calendar not found" });
+      if (p.all_day) {
+        var d = p.date.split("-");
+        cal.createAllDayEvent(p.title, new Date(+d[0], +d[1] - 1, +d[2]));
+      } else {
+        cal.createEvent(p.title, new Date(p.start), new Date(p.end));
+      }
+      return out_({ ok: true });
+    }
+    return out_({ error: "unknown action" });
+  } catch (err) {
+    return out_({ error: String(err) });
+  }
+}
+
+function ymd_(d) {
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+}
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+"""
+
+_cal_map: dict[str, dict] = {}                # calendar id -> {"account", "writable"}
 _cal_map_at = 0.0
-_cache: dict[tuple, tuple[float, list]] = {}  # (cal id, start, end) -> (fetched, events)
-_lock = asyncio.Lock()
-
-
-def client_id() -> str:
-    return os.getenv("GOOGLE_CLIENT_ID", "").strip()
+_cache: dict[tuple, tuple[float, dict]] = {}  # (account, start, end) -> (fetched, {cal id: events})
+_locks: dict[tuple, asyncio.Lock] = {}
 
 
 def configured() -> bool:
-    return bool(client_id() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
+    return True   # nothing to set up on the Pi; each person connects their own script
 
 
-# ---------- saved sign-ins ----------
+# ---------- saved connections ----------
 def _load() -> dict:
     try:
         return json.loads(TOKENS.read_text())
@@ -81,121 +126,52 @@ def disconnect(email: str) -> None:
     d = _load()
     d["accounts"].pop(email, None)
     _save(d)
-    _access.pop(email, None)
     _cal_map_at = 0
     _cache.clear()
 
 
-# ---------- sign-in ----------
-def start_url() -> str:
-    """The Google sign-in page address (with a one-time state + PKCE challenge)."""
-    now = time.time()
-    for k in [k for k, (_, t) in _pending.items() if now - t > 1800]:
-        del _pending[k]
-    state = secrets.token_urlsafe(16)
-    verifier = secrets.token_urlsafe(48)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    _pending[state] = (verifier, now)
-    return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
-        "client_id": client_id(),
-        "redirect_uri": REDIRECT,
-        "response_type": "code",
-        "scope": SCOPES,
-        "access_type": "offline",        # we need a refresh token to keep working
-        "prompt": "consent select_account",
-        "state": state,
-        "code_challenge": challenge,
-        "code_challenge_method": "S256",
-    })
+def new_script() -> dict:
+    """The script to paste, with a fresh secret token."""
+    token = secrets.token_urlsafe(24)
+    return {"token": token, "code": SCRIPT % {"token": token, "version": SCRIPT_VERSION}}
 
 
-def parse_pasted(text: str) -> tuple[str, str]:
-    """Pull code + state out of the pasted address of the page that didn't load."""
-    q = urllib.parse.parse_qs(urllib.parse.urlparse(text.strip()).query)
-    if "error" in q:
-        raise ValueError("Google said: " + q["error"][0].replace("_", " "))
-    if "code" not in q or "state" not in q:
-        raise ValueError("That doesn't look like the right address. It should contain \"code=\".")
-    return q["code"][0], q["state"][0]
+async def _call(c: httpx.AsyncClient, acct: dict, **params) -> dict:
+    # Apps Script answers through a redirect to googleusercontent.com.
+    r = await c.post(acct["url"], json={"token": acct["token"], **params}, follow_redirects=True)
+    r.raise_for_status()
+    try:
+        j = r.json()
+    except ValueError:
+        raise RuntimeError("the script didn't answer (is it deployed for \"Anyone\"?)")
+    if "error" in j:
+        raise RuntimeError(j["error"])
+    return j
 
 
-async def finish(code: str, state: str) -> str:
-    """Trade the one-time code for tokens; returns the account's email."""
+async def connect(url: str, token: str) -> str:
+    """Check the pasted web-app link works, then save it. Returns the account email."""
     global _cal_map_at
-    if state not in _pending:
-        raise ValueError("That sign-in expired. Tap Connect again.")
-    verifier, _ = _pending.pop(state)
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.post("https://oauth2.googleapis.com/token", data={
-            "client_id": client_id(),
-            "client_secret": os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
-            "code": code,
-            "code_verifier": verifier,
-            "grant_type": "authorization_code",
-            "redirect_uri": REDIRECT,
-        })
-    if r.status_code != 200:
-        raise ValueError("Google didn't accept that sign-in. Tap Connect and try again.")
-    tok = r.json()
-    if "refresh_token" not in tok:
-        raise ValueError("Google didn't give long-term access. Tap Connect and try again.")
-    # The id_token came straight from Google over HTTPS, so just read the email out of it.
-    payload = tok["id_token"].split(".")[1]
-    email = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["email"].lower()
+    url = url.strip()
+    p = urllib.parse.urlparse(url)
+    if p.scheme != "https" or p.hostname != "script.google.com" or not p.path.endswith("/exec"):
+        raise ValueError("That isn't a web app link. It should start with https://script.google.com/ and end with /exec.")
+    acct = {"url": url, "token": token}
+    try:
+        async with httpx.AsyncClient(timeout=30) as c:
+            j = await _call(c, acct, action="calendars")
+    except Exception as e:
+        raise ValueError(f"Couldn't reach the script: {e}. Check it's deployed with access \"Anyone\".")
+    email = (j.get("email") or "google account").lower()
     d = _load()
-    d["accounts"][email] = {"refresh_token": tok["refresh_token"], "added": dt.date.today().isoformat()}
+    d["accounts"][email] = {**acct, "added": dt.date.today().isoformat()}
     _save(d)
-    _access[email] = (tok["access_token"], time.time() + tok.get("expires_in", 3600) - 60)
-    _cal_map_at = 0   # re-check which calendars are reachable
+    _cal_map_at = 0
     _cache.clear()
     return email
 
 
-# ---------- API calls ----------
-async def _token(c: httpx.AsyncClient, email: str) -> str:
-    tok, exp = _access.get(email, ("", 0))
-    if tok and time.time() < exp:
-        return tok
-    acct = _load()["accounts"].get(email)
-    if not acct:
-        raise RuntimeError("not signed in")
-    r = await c.post("https://oauth2.googleapis.com/token", data={
-        "client_id": client_id(),
-        "client_secret": os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
-        "refresh_token": acct["refresh_token"],
-        "grant_type": "refresh_token",
-    })
-    if r.status_code != 200:
-        raise RuntimeError("sign-in no longer valid")
-    j = r.json()
-    _access[email] = (j["access_token"], time.time() + j.get("expires_in", 3600) - 60)
-    return j["access_token"]
-
-
-async def _refresh_map(c: httpx.AsyncClient) -> None:
-    """Which signed-in account can see which calendar (and can it add events)."""
-    global _cal_map, _cal_map_at
-    if time.time() - _cal_map_at < LIST_TTL:
-        return
-    rank = {"owner": 3, "writer": 2, "reader": 1}
-    new: dict[str, dict] = {}
-    for email in accounts():
-        try:
-            r = await c.get(f"{API}/users/me/calendarList", params={"maxResults": 250},
-                            headers={"Authorization": f"Bearer {await _token(c, email)}"})
-            r.raise_for_status()
-        except Exception:
-            continue
-        for item in r.json().get("items", []):
-            role = item.get("accessRole")
-            if role not in rank:
-                continue   # free/busy only: no event details
-            cur = new.get(item["id"])
-            if not cur or rank[role] > rank[cur["role"]]:
-                new[item["id"]] = {"account": email, "role": role}
-    _cal_map, _cal_map_at = new, time.time()
-
-
+# ---------- which calendars each account can see ----------
 def calendar_id(url: str) -> str | None:
     """The calendar id inside a Google iCal link, e.g. .../ical/<id>/private-.../basic.ics"""
     p = urllib.parse.urlparse(url)
@@ -209,84 +185,85 @@ def calendar_id(url: str) -> str | None:
 
 
 async def prepare() -> None:
-    if not configured() or not accounts():
+    global _cal_map, _cal_map_at
+    accts = _load()["accounts"]
+    if not accts or time.time() - _cal_map_at < LIST_TTL:
         return
-    async with _lock:
-        async with httpx.AsyncClient(timeout=15) as c:
-            await _refresh_map(c)
+    _cal_map_at = time.time()   # set first so concurrent requests don't all re-check
+    new: dict[str, dict] = {}
+    async with httpx.AsyncClient(timeout=30) as c:
+        for email, acct in accts.items():
+            try:
+                j = await _call(c, acct, action="calendars")
+            except Exception:
+                continue
+            for cal in j.get("calendars", []):
+                cid = cal["id"].lower()
+                # Holiday/birthday calendars are read-only; anything else we try (Google says no if not allowed).
+                ro = cid.endswith("@group.v.calendar.google.com")
+                if cid not in new or (cal.get("owned") and not new[cid]["owned"]):
+                    new[cid] = {"account": email, "real_id": cal["id"], "owned": bool(cal.get("owned")), "writable": not ro}
+    _cal_map = new
+    if not new:
+        _cal_map_at = time.time() - LIST_TTL + 120   # nothing reachable: try again in 2 minutes
 
 
 def live(cal_id: str | None) -> dict | None:
-    """Account + role for a calendar we can read through the API, else None."""
-    return _cal_map.get(cal_id) if cal_id and configured() else None
+    return _cal_map.get(cal_id) if cal_id else None
 
 
-def _convert(item: dict, tz) -> dict | None:
-    if item.get("status") == "cancelled":
-        return None
-    s, e = item.get("start", {}), item.get("end", {})
-    if "date" in s:   # all-day
-        start = dt.datetime.combine(dt.date.fromisoformat(s["date"]), dt.time(), tz)
-        end = dt.datetime.combine(dt.date.fromisoformat(e.get("date", s["date"])), dt.time(), tz)
-        all_day = True
-    elif "dateTime" in s:
-        start = dt.datetime.fromisoformat(s["dateTime"]).astimezone(tz)
-        end = dt.datetime.fromisoformat(e.get("dateTime", s["dateTime"])).astimezone(tz)
-        all_day = False
+# ---------- events ----------
+def _convert(e: dict, tz) -> dict:
+    if e["all_day"]:
+        start = dt.datetime.combine(dt.date.fromisoformat(e["start"]), dt.time(), tz)
+        end = dt.datetime.combine(dt.date.fromisoformat(e["end"]), dt.time(), tz)
     else:
-        return None
-    return {"title": item.get("summary") or "(no title)", "location": item.get("location") or None,
-            "start": start.isoformat(), "end": end.isoformat(), "all_day": all_day}
+        start = dt.datetime.fromisoformat(e["start"].replace("Z", "+00:00")).astimezone(tz)
+        end = dt.datetime.fromisoformat(e["end"].replace("Z", "+00:00")).astimezone(tz)
+    return {"title": e.get("title") or "(no title)", "location": e.get("location") or None,
+            "start": start.isoformat(), "end": end.isoformat(), "all_day": e["all_day"]}
 
 
 async def events(cal_id: str, start: dt.datetime, end: dt.datetime, tz) -> list[dict]:
-    """Events from the API (cached ~1 minute). Raises if Google can't be reached."""
-    key = (cal_id, start.isoformat(), end.isoformat())
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < EVENTS_TTL:
-        return hit[1]
+    """Events for one calendar. All of an account's calendars come in one call (cached ~1 min)."""
     info = _cal_map[cal_id]
-    out, page = [], None
-    async with httpx.AsyncClient(timeout=15) as c:
-        headers = {"Authorization": f"Bearer {await _token(c, info['account'])}"}
-        while True:
-            params = {"timeMin": start.isoformat(), "timeMax": end.isoformat(), "singleEvents": "true",
-                      "orderBy": "startTime", "maxResults": 2500}
-            if page:
-                params["pageToken"] = page
-            r = await c.get(f"{API}/calendars/{urllib.parse.quote(cal_id)}/events", params=params, headers=headers)
-            r.raise_for_status()
-            j = r.json()
-            out += [ev for ev in (_convert(i, tz) for i in j.get("items", [])) if ev]
-            page = j.get("nextPageToken")
-            if not page:
-                break
-    if len(_cache) > 200:
-        _cache.clear()
-    _cache[key] = (time.time(), out)
-    return out
+    email = info["account"]
+    key = (email, start.isoformat(), end.isoformat())
+    lock = _locks.setdefault(key, asyncio.Lock())
+    async with lock:   # the dashboard asks for every calendar at once; fetch once per account
+        hit = _cache.get(key)
+        if not hit or time.time() - hit[0] >= EVENTS_TTL:
+            ids = [v["real_id"] for v in _cal_map.values() if v["account"] == email]
+            acct = _load()["accounts"][email]
+            async with httpx.AsyncClient(timeout=30) as c:
+                j = await _call(c, acct, action="events", ids=",".join(ids),
+                                start=start.isoformat(), end=end.isoformat())
+            got = {k.lower(): [_convert(e, tz) for e in v] for k, v in j.get("events", {}).items()}
+            if len(_cache) > 100:
+                _cache.clear()
+                _locks.clear()
+            hit = _cache[key] = (time.time(), got)
+    return hit[1].get(cal_id, [])
 
 
 async def add_event(cal_id: str, title: str, date: dt.date, all_day: bool,
-                    start: dt.time | None, end: dt.time | None, tzname: str) -> None:
+                    start: dt.time | None, end: dt.time | None, tz) -> None:
     info = _cal_map.get(cal_id)
-    if not info or info["role"] not in ("owner", "writer"):
+    if not info or not info["writable"]:
         raise ValueError("can't add events to that calendar")
+    params = {"action": "add", "id": info["real_id"], "title": title}
     if all_day:
-        body = {"summary": title, "start": {"date": date.isoformat()},
-                "end": {"date": (date + dt.timedelta(days=1)).isoformat()}}
+        params.update(all_day=True, date=date.isoformat())
     else:
-        s = dt.datetime.combine(date, start)
-        e = dt.datetime.combine(date, end)
+        s = dt.datetime.combine(date, start, tz)
+        e = dt.datetime.combine(date, end, tz)
         if e <= s:
             e += dt.timedelta(days=1)   # e.g. 11 PM - 1 AM
-        body = {"summary": title,
-                "start": {"dateTime": s.isoformat(), "timeZone": tzname},
-                "end": {"dateTime": e.isoformat(), "timeZone": tzname}}
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.post(f"{API}/calendars/{urllib.parse.quote(cal_id)}/events", json=body,
-                         headers={"Authorization": f"Bearer {await _token(c, info['account'])}"})
-    if r.status_code >= 400:
-        raise ValueError("Google wouldn't add it. Try again in a minute.")
-    for k in [k for k in _cache if k[0] == cal_id]:
+        params.update(all_day=False, start=s.isoformat(), end=e.isoformat())
+    try:
+        async with httpx.AsyncClient(timeout=30) as c:
+            await _call(c, _load()["accounts"][info["account"]], **params)
+    except Exception as e:
+        raise ValueError(f"Google wouldn't add it ({e}).")
+    for k in [k for k in _cache if k[0] == info["account"]]:
         del _cache[k]   # so it shows up right away

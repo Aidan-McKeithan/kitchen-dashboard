@@ -435,3 +435,4 @@ html.modal-full { overflow: hidden; }
 .steps li { margin-bottom: 0.55rem; }
 .steps .btn { display: inline-flex; }
 .danger-text { color: var(--danger); }
+.script-code { width: 100%; font-family: ui-monospace, monospace; font-size: 0.75rem; margin: 0.4rem 0; background: var(--panel); color: var(--text); }

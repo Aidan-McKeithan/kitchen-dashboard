@@ -290,6 +290,31 @@ async function saveEvent(f) {
   } catch (e) { btn.disabled = false; btn.textContent = "Add to calendar"; toast(e.message); }
 }
 
+// ---------- connect a Google account (personal Apps Script) ----------
+async function googleConnect() {
+  let sc;
+  try { sc = await api("/api/google/script", { method: "POST" }); } catch (e) { toast(e.message); return; }
+  openModal(`
+    <h3>Connect a Google account</h3>
+    <ol class="steps">
+      <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com</b> → new project</a>
+        (signed in as the account you're connecting).</li>
+      <li>Delete what's in the editor and paste this:
+        <textarea id="script-code" class="script-code" readonly rows="5">${esc(sc.code)}</textarea>
+        <button class="btn" data-action="copy-script">Copy script</button></li>
+      <li>Click <b>Deploy</b> (top right) → <b>New deployment</b> → the gear ⚙ → <b>Web app</b>.<br>
+        Execute as: <b>Me</b> · Who has access: <b>Anyone</b> → <b>Deploy</b>.</li>
+      <li><b>Authorize access</b> → pick the account. Google warns the app isn't verified (it's your own script):
+        <b>Advanced</b> → <b>Go to Untitled project (unsafe)</b> → <b>Allow</b>.</li>
+      <li>Copy the <b>Web app URL</b> (ends in <code>/exec</code>) and paste it here:</li>
+    </ol>
+    <form class="add-row" data-form="gconnect" data-token="${esc(sc.token)}">
+      <input name="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <button class="btn primary">Finish</button>
+    </form>
+    <div class="actions"><button class="btn" data-action="close">Cancel</button></div>`);
+}
+
 // ---------- full-screen weather (tap the Weather card) ----------
 // Like a phone weather app: now, the next 24 hours, and 10 days with a
 // low-to-high bar. Uses the forecast the Pi already downloads every 10 minutes.
@@ -1009,29 +1034,13 @@ function calendarsCard() {
         : c.ok ? "Slow link" : esc(c.error || "Not loaded")}</span></div>`).join("");
   const accts = g.accounts.map((a) => `<div class="set-row"><span>${esc(a)}</span>
       ${KIOSK ? `<span class="green">Connected</span>` : `<button class="btn" data-action="google-disconnect" data-email="${esc(a)}">Disconnect</button>`}</div>`).join("");
-  let google;
-  if (!g.configured) {
-    google = `<div class="muted" style="font-size:.9rem">Google sign-in isn't set up on this Pi yet. Until then calendars use the
-      slow links (Google can take hours to update them).</div>`;
-  } else if (KIOSK) {
-    google = `${accts || `<div class="empty">No accounts connected yet</div>`}
-      <div class="muted" style="font-size:.9rem;margin-top:.5rem">Connect accounts from a phone: More → Calendars.</div>`;
-  } else {
-    google = `${accts}
-      <div class="muted" style="font-size:.9rem;margin:.6rem 0">Sign in once with each Google account whose calendars are shown here.
-        Then they update within a minute, and you can add events from the dashboard.</div>
-      <ol class="steps">
-        <li><a class="btn primary" href="/oauth/start" target="_blank" rel="noopener">Connect a Google account</a></li>
-        <li>Pick the account and tap <b>Continue</b>/<b>Allow</b>. (Google warns the app isn't verified: it's your own
-          private app, so tap <b>Advanced</b> → <b>Go to Kitchen Dashboard</b>.)</li>
-        <li>You'll end on a page that <b>won't load</b>. That's expected. Copy its address (tap the address bar → Copy)
-          and paste it here:</li>
-      </ol>
-      <form class="add-row" data-form="gpaste">
-        <input name="url" placeholder="Paste the address here" autocomplete="off">
-        <button class="btn primary">Finish</button>
-      </form>`;
-  }
+  const google = KIOSK
+    ? `${accts || `<div class="empty">No accounts connected yet</div>`}
+       <div class="muted" style="font-size:.9rem;margin-top:.5rem">Connect accounts from a computer: More → Calendars.</div>`
+    : `${accts}
+       <div class="muted" style="font-size:.9rem;margin:.6rem 0">Connect each Google account whose calendars are shown here.
+         Then they update within a minute and you can add events from the dashboard. Takes about 5 minutes, best on a computer.</div>
+       <button class="btn primary" data-action="google-connect">${icon("plus")} Connect a Google account</button>`;
   return `<section class="card">
     <div class="card-h"><h2>Calendars</h2></div>
     ${cals || `<div class="empty">No calendars configured</div>`}
@@ -1203,6 +1212,15 @@ document.addEventListener("click", (ev) => {
       el.classList.toggle("on", state.eventDraft.allDay);
       document.querySelectorAll(".ev-time").forEach((r) => { r.hidden = state.eventDraft.allDay; });
       break;
+    case "google-connect": googleConnect(); break;
+    case "copy-script": {
+      const ta = $("#script-code");
+      ta.select(); ta.setSelectionRange(0, ta.value.length);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch {}   // works on plain http, unlike navigator.clipboard
+      el.textContent = ok ? "Copied ✓" : "Select all + copy it";
+      break;
+    }
     case "google-disconnect":
       if (confirm(`Disconnect ${el.dataset.email}? Its calendars go back to the slow links.`)) {
         act(async () => { await api(`/api/google/${encodeURIComponent(el.dataset.email)}`, { method: "DELETE" }); await loadEvents(); });
@@ -1257,15 +1275,14 @@ document.addEventListener("submit", (ev) => {
     });
   } else if (f.dataset.form === "event") {
     saveEvent(f);
-  } else if (f.dataset.form === "gpaste") {
+  } else if (f.dataset.form === "gconnect") {
     const url = f.elements.url.value.trim();
     if (!url) return;
-    act(async () => {
-      const { email } = await api("/api/google/paste", { method: "POST", body: { url } });
-      f.elements.url.value = "";
-      toast(`Connected ${email} ✓`);
-      await loadEvents();
-    });
+    const btn = f.querySelector("button.primary");
+    btn.disabled = true; btn.textContent = "Checking…";
+    api("/api/google/connect", { method: "POST", body: { url, token: f.dataset.token } })
+      .then(async ({ email }) => { closeModal(); toast(`Connected ${email} ✓`); await Promise.all([loadGoogle(), loadEvents()]); render(); })
+      .catch((e) => { btn.disabled = false; btn.textContent = "Finish"; toast(e.message); });
   } else if (f.dataset.form === "meal") {
     const fd = Object.fromEntries(new FormData(f));
     const num = (v) => (v === "" ? null : Number(v));
