@@ -1,0 +1,73 @@
+BEGIN TRANSACTION;
+CREATE TABLE items (
+    id         INTEGER PRIMARY KEY,
+    list       TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    done       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    done_at    TEXT
+);
+INSERT INTO "items" VALUES(17,'todo','Add sauce recipes to this app',0,'2026-11-18 09:18:08',NULL);
+INSERT INTO "items" VALUES(19,'todo','Feature to always update new recipes',0,'2026-11-19 21:34:05',NULL);
+INSERT INTO "items" VALUES(26,'todo','Buy unity ceremony and vow books',0,'2026-12-03 09:58:06',NULL);
+INSERT INTO "items" VALUES(29,'todo','Buy dress for Abby’s wedding',0,'2026-12-03 10:00:49',NULL);
+INSERT INTO "items" VALUES(30,'todo','Buy Connor & Rachel’s and Mrs Karen & Mr Larry’s gifts',0,'2026-12-11 14:55:13',NULL);
+INSERT INTO "items" VALUES(31,'todo','Add Jake to men’s warehouse',0,'2026-12-14 08:35:22',NULL);
+INSERT INTO "items" VALUES(32,'todo','??? Remove Trent & Jack, add Mason',0,'2026-12-14 08:35:35',NULL);
+CREATE TABLE meals (
+    day      TEXT PRIMARY KEY,          -- YYYY-MM-DD
+    name     TEXT NOT NULL,
+    prep_min INTEGER,
+    cook_min INTEGER,
+    url      TEXT,
+    recipe   TEXT
+, recipe_id TEXT, sides TEXT);
+INSERT INTO "meals" VALUES('2026-11-17','Sloppy joes & roasted potatoes',NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO "meals" VALUES('2026-11-16','Egg Roll in a Bowl',NULL,NULL,NULL,NULL,'egg-roll-in-a-bowl','[]');
+INSERT INTO "meals" VALUES('2026-11-18','French Onion Chicken',NULL,NULL,NULL,NULL,'french-onion-chicken','[]');
+INSERT INTO "meals" VALUES('2026-11-19','Honey Glazed Salmon',NULL,NULL,NULL,NULL,'honey-glazed-salmon','[]');
+INSERT INTO "meals" VALUES('2026-11-21','Eating out',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-22','Dinner at the McKeithan’s',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-20','Tomato soup',NULL,NULL,NULL,NULL,'tomato-soup','[]');
+INSERT INTO "meals" VALUES('2026-11-24','Chicken Crispy Rice',NULL,NULL,NULL,NULL,'chicken-crispy-rice','[]');
+INSERT INTO "meals" VALUES('2026-11-25','Brunswick Stew',NULL,NULL,NULL,NULL,'brunswick-stew','[]');
+INSERT INTO "meals" VALUES('2026-11-23','Chicken Alfredo',NULL,NULL,NULL,NULL,'chicken-alfredo','[]');
+INSERT INTO "meals" VALUES('2026-11-26','Thanksgiving',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-27','Mountain trip',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-28','Mountain trip',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-29','Steak, okra, potatoes',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-11-30','Chicken Crispy Rice',NULL,NULL,NULL,NULL,'chicken-crispy-rice','[]');
+INSERT INTO "meals" VALUES('2026-12-01','French Onion Chicken',NULL,NULL,NULL,NULL,'french-onion-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-03','French Onion Chicken',NULL,NULL,NULL,NULL,'french-onion-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-05','Chicken dumplings',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-04','Texas Roadhouse',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-06','Dinner at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-10','Honey Garlic Chicken',NULL,NULL,NULL,NULL,'honey-garlic-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-08','Sweet potato taco bowls',NULL,NULL,NULL,NULL,'sweet-potato-taco-bowls','[]');
+INSERT INTO "meals" VALUES('2026-12-07','Chicken ACP',NULL,NULL,NULL,NULL,'chicken-acp','[]');
+INSERT INTO "meals" VALUES('2026-12-09','Burger Bowls',NULL,NULL,NULL,NULL,'burger-bowls','[]');
+INSERT INTO "meals" VALUES('2026-12-11','Chicken ACP',NULL,NULL,NULL,NULL,'chicken-acp','[]');
+INSERT INTO "meals" VALUES('2026-12-13','Dinner at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-12','Mississippi pot roast w rice (chicken)',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-17','Chicken Crispy Rice',NULL,NULL,NULL,NULL,'chicken-crispy-rice','[]');
+INSERT INTO "meals" VALUES('2026-12-14','Breaded chicken tenders, okra, potatoes, homemade ranch',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-15','Egg Roll in a Bowl',NULL,NULL,NULL,NULL,'egg-roll-in-a-bowl','[]');
+INSERT INTO "meals" VALUES('2026-12-16','Honey Garlic Chicken',NULL,NULL,NULL,NULL,'honey-garlic-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-18','Chicken, mashed potatoes, sauce, green beans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-19','Cheeseburger Sliders',NULL,NULL,NULL,NULL,'cheeseburger-sliders','[]');
+INSERT INTO "meals" VALUES('2026-12-20','Dinner w McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-21','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-22','Salisbury steak meatballs',NULL,NULL,NULL,NULL,'salisbury-steak-meatballs','[]');
+INSERT INTO "meals" VALUES('2026-12-23','Crockpot chicken pot pie',NULL,NULL,NULL,NULL,'crockpot-chicken-pot-pie','[]');
+INSERT INTO "meals" VALUES('2026-12-24','Christmas Eve at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-25','Christmas dinner',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-26','Spinach Bacon Orzo',NULL,NULL,NULL,NULL,'spinach-bacon-orzo','[]');
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+INSERT INTO "settings" VALUES('night_enabled','1');
+INSERT INTO "settings" VALUES('night_start','21:10');
+INSERT INTO "settings" VALUES('night_end','07:00');
+CREATE INDEX items_list ON items(list);
+COMMIT;
