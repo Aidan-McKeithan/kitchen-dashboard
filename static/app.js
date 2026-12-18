@@ -25,6 +25,8 @@ const state = {
   showAllPhotos: false,
   hostname: "",                                      // this Pi's network name (Settings help)
   reader: { enabled: false, jobs: [] },             // Claude reading photos into recipes
+  google: { configured: false, accounts: [] },        // Google Calendar sign-ins (More → Calendars)
+  eventDraft: null,                                   // "Add event" popup state
   morePage: null,                                     // which page of the More tab is open (null = the menu)
   slides: [], icon: false, iconV: 0,                  // slideshow photos + custom app icon (More tab)
   slideMsg: "",                                       // "Uploading 3 of 12…" for slideshow photos
@@ -170,7 +172,8 @@ async function loadRecipes() {
 async function loadSlides() {
   try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
 }
-async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard()]); }
+async function loadGoogle() { try { state.google = await api("/api/google"); } catch {} }
+async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard(), loadGoogle()]); }
 
 // Ask the server "has anything changed?" — cheap, so we can do it often.
 async function pollRev() {
@@ -228,6 +231,63 @@ function renderClock() {
   $("#time").textContent = t[0];
   $("#ampm").textContent = t[1] || "";
   $("#night-clock").textContent = fmtTime(now);
+}
+
+// ---------- add an event to Google Calendar ----------
+// Touch-friendly: no typing except the title; day and times are pick lists.
+const pad2 = (n) => String(n).padStart(2, "0");
+const hhmm = (mins) => `${pad2(Math.floor(mins / 60) % 24)}:${pad2(mins % 60)}`;
+function timeLabel(mins) { const d = new Date(2000, 0, 1, 0, mins); return fmtTime(d); }
+
+function eventEditor(day) {
+  const cals = state.calendars.filter((c) => c.writable);
+  if (!cals.length) return;
+  const now = new Date();
+  const startMins = Math.min(23 * 60, (now.getHours() + 1) * 60);       // next full hour
+  const last = cals.find((c) => c.id === state.eventDraft?.cal);
+  state.eventDraft = { cal: (last || cals[0]).id, allDay: false, start: startMins, end: startMins + 60 };
+  const first = startOfDay(new Date());
+  const pick = day ? startOfDay(new Date(day + "T12:00")) : first;
+  const dayOpts = Array.from({ length: 366 }, (_, i) => addDays(first, i)).map((d) =>
+    `<option value="${isoDay(d)}" ${isoDay(d) === isoDay(pick) ? "selected" : ""}>${esc(dayLabel(d) === "Today" || dayLabel(d) === "Tomorrow"
+      ? `${dayLabel(d)} (${d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" })})`
+      : d.toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() !== now.getFullYear() ? "numeric" : undefined }))}</option>`).join("");
+  const timeOpts = (sel) => Array.from({ length: 96 }, (_, i) => i * 15).map((m) =>
+    `<option value="${m}" ${m === sel ? "selected" : ""}>${timeLabel(m)}</option>`).join("");
+  openModal(`
+    <h3>Add event</h3>
+    <form data-form="event" class="event-form">
+      <input name="title" placeholder="What's happening?" maxlength="200" autocomplete="off" required>
+      <div class="ev-cals">${cals.map((c) => `
+        <button type="button" class="ev-cal ${c.id === state.eventDraft.cal ? "on" : ""}" data-action="ev-cal" data-cal="${c.id}"
+          style="--c:${esc(c.color)}"><i></i>${esc(c.name)}</button>`).join("")}</div>
+      <div class="set-row"><span>Day</span><select name="date">${dayOpts}</select></div>
+      <div class="set-row"><span>All day</span><button type="button" class="switch" data-action="ev-allday" aria-label="All day"></button></div>
+      <div class="set-row ev-time"><span>Starts</span><select name="start" data-ev-start>${timeOpts(state.eventDraft.start)}</select></div>
+      <div class="set-row ev-time"><span>Ends</span><select name="end" data-ev-end>${timeOpts(state.eventDraft.end % 1440)}</select></div>
+      <div class="actions">
+        <button type="button" class="btn" data-action="close">Cancel</button>
+        <button class="btn primary">Add to calendar</button>
+      </div>
+    </form>`);
+}
+
+async function saveEvent(f) {
+  const d = state.eventDraft, fd = new FormData(f);
+  const title = String(fd.get("title") || "").trim();
+  if (!title) { toast("Give it a name"); return; }
+  const body = { cal: d.cal, title, date: fd.get("date"), all_day: d.allDay };
+  if (!d.allDay) { body.start = hhmm(+fd.get("start")); body.end = hhmm(+fd.get("end")); }
+  const btn = f.querySelector("button.primary");
+  btn.disabled = true; btn.textContent = "Adding…";
+  try {
+    await api("/api/events", { method: "POST", body });
+    closeModal();
+    const cal = state.calendars.find((c) => c.id === d.cal);
+    toast(`Added to ${cal ? cal.name : "the calendar"} ✓`);
+    await Promise.all([loadEvents(), loadMonth()]);
+    render();
+  } catch (e) { btn.disabled = false; btn.textContent = "Add to calendar"; toast(e.message); }
 }
 
 // ---------- full-screen weather (tap the Weather card) ----------
@@ -471,7 +531,9 @@ function calendarView() {
   const legend = state.calendars.map((c) =>
     `<span><i style="background:${esc(c.color)}"></i>${esc(c.name)}${c.ok ? "" : ' <small class="muted">(offline)</small>'}</span>`).join("");
   const mode = state.calMode;
+  const canAdd = state.calendars.some((c) => c.writable);
   return `<div class="page-h"><h2>Calendar</h2>
+      ${canAdd ? `<button class="btn primary" data-action="event-new">${icon("plus")} Add event</button>` : ""}
       <div class="seg">
         <button class="${mode === "month" ? "on" : ""}" data-action="cal-mode" data-mode="month">Month</button>
         <button class="${mode === "week" ? "on" : ""}" data-action="cal-mode" data-mode="week">Week</button>
@@ -940,13 +1002,44 @@ function pantryCard() {
   </section>`;
 }
 function calendarsCard() {
+  const g = state.google;
   const cals = state.calendars.map((c) => `
     <div class="set-row"><span class="legend"><span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span></span>
-      <span class="${c.ok ? "green" : "muted"}">${c.ok ? "Connected" : esc(c.error || "Not loaded")}</span></div>`).join("");
+      <span class="${c.live ? "green" : c.ok ? "muted" : "danger-text"}">${c.live ? (c.writable ? "Live · can add" : "Live")
+        : c.ok ? "Slow link" : esc(c.error || "Not loaded")}</span></div>`).join("");
+  const accts = g.accounts.map((a) => `<div class="set-row"><span>${esc(a)}</span>
+      ${KIOSK ? `<span class="green">Connected</span>` : `<button class="btn" data-action="google-disconnect" data-email="${esc(a)}">Disconnect</button>`}</div>`).join("");
+  let google;
+  if (!g.configured) {
+    google = `<div class="muted" style="font-size:.9rem">Google sign-in isn't set up on this Pi yet. Until then calendars use the
+      slow links (Google can take hours to update them).</div>`;
+  } else if (KIOSK) {
+    google = `${accts || `<div class="empty">No accounts connected yet</div>`}
+      <div class="muted" style="font-size:.9rem;margin-top:.5rem">Connect accounts from a phone: More → Calendars.</div>`;
+  } else {
+    google = `${accts}
+      <div class="muted" style="font-size:.9rem;margin:.6rem 0">Sign in once with each Google account whose calendars are shown here.
+        Then they update within a minute, and you can add events from the dashboard.</div>
+      <ol class="steps">
+        <li><a class="btn primary" href="/oauth/start" target="_blank" rel="noopener">Connect a Google account</a></li>
+        <li>Pick the account and tap <b>Continue</b>/<b>Allow</b>. (Google warns the app isn't verified: it's your own
+          private app, so tap <b>Advanced</b> → <b>Go to Kitchen Dashboard</b>.)</li>
+        <li>You'll end on a page that <b>won't load</b>. That's expected. Copy its address (tap the address bar → Copy)
+          and paste it here:</li>
+      </ol>
+      <form class="add-row" data-form="gpaste">
+        <input name="url" placeholder="Paste the address here" autocomplete="off">
+        <button class="btn primary">Finish</button>
+      </form>`;
+  }
   return `<section class="card">
     <div class="card-h"><h2>Calendars</h2></div>
     ${cals || `<div class="empty">No calendars configured</div>`}
-    <div class="muted" style="font-size:.85rem;margin-top:.5rem">Calendars are set in the <code>.env</code> file on the Pi.</div>
+    <div class="muted" style="font-size:.85rem;margin-top:.5rem">Which calendars are shown is set in the <code>.env</code> file on the Pi.</div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Google accounts</h2></div>
+    ${google}
   </section>`;
 }
 function phoneCard() {
@@ -1100,6 +1193,21 @@ document.addEventListener("click", (ev) => {
       break;
     case "goto": state.tab = el.dataset.tabTarget; render(); break;
     case "weather-open": weatherFull(); break;
+    case "event-new": eventEditor(state.calMode === "month" ? state.calSelected : null); break;
+    case "ev-cal":
+      state.eventDraft.cal = +el.dataset.cal;
+      document.querySelectorAll(".ev-cal").forEach((b) => b.classList.toggle("on", b === el));
+      break;
+    case "ev-allday":
+      state.eventDraft.allDay = !state.eventDraft.allDay;
+      el.classList.toggle("on", state.eventDraft.allDay);
+      document.querySelectorAll(".ev-time").forEach((r) => { r.hidden = state.eventDraft.allDay; });
+      break;
+    case "google-disconnect":
+      if (confirm(`Disconnect ${el.dataset.email}? Its calendars go back to the slow links.`)) {
+        act(async () => { await api(`/api/google/${encodeURIComponent(el.dataset.email)}`, { method: "DELETE" }); await loadEvents(); });
+      }
+      break;
     case "more-open": state.morePage = el.dataset.page; render(); window.scrollTo(0, 0); break;
     case "more-back": state.morePage = null; render(); window.scrollTo(0, 0); break;
     case "wb-color": wb.color = el.dataset.c; wb.erase = false; render(); break;
@@ -1147,6 +1255,17 @@ document.addEventListener("submit", (ev) => {
       const r = await api(id ? `/api/recipes/${id}` : "/api/recipes", { method: id ? "PUT" : "POST", body });
       state.recipeOpen = r.id; state.mealsMode = "recipes"; closeModal();
     });
+  } else if (f.dataset.form === "event") {
+    saveEvent(f);
+  } else if (f.dataset.form === "gpaste") {
+    const url = f.elements.url.value.trim();
+    if (!url) return;
+    act(async () => {
+      const { email } = await api("/api/google/paste", { method: "POST", body: { url } });
+      f.elements.url.value = "";
+      toast(`Connected ${email} ✓`);
+      await loadEvents();
+    });
   } else if (f.dataset.form === "meal") {
     const fd = Object.fromEntries(new FormData(f));
     const num = (v) => (v === "" ? null : Number(v));
@@ -1164,6 +1283,12 @@ document.addEventListener("change", (ev) => {
     ev.target.checked ? sides.add(id) : sides.delete(id);
     return;
   }
+  if (ev.target.matches("[data-ev-start]")) {
+    const end = ev.target.form.querySelector("[data-ev-end]");
+    end.value = String(Math.min(+ev.target.value + 60, 23 * 60 + 45));
+    return;
+  }
+  if (ev.target.matches("[data-ev-end]")) return;
   if (ev.target.matches("[data-g]")) { state.groceryDraft[+ev.target.dataset.g].pick = ev.target.checked; updateGroceryCount(); return; }
   const key = ev.target.dataset.setting;
   if (key && ev.target.value) act(() => api("/api/settings", { method: "PUT", body: { [key]: ev.target.value } }));
@@ -1211,6 +1336,7 @@ if (KIOSK) {
   setInterval(() => {
     const cooking = state.tab === "meals" && state.recipeOpen;
     if (state.weatherOpen && Date.now() - lastTouch > 120000) closeModal();
+    else if (!$("#modal").hidden && Date.now() - lastTouch > 180000) closeModal();   // a popup left open on the wall
     if (state.tab !== "home" && !cooking && Date.now() - lastTouch > 120000 && $("#modal").hidden) { state.tab = "home"; render(); }
   }, 10000);
   // Reload the page once a night (picks up code updates, clears any leaks).
@@ -1461,6 +1587,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   // Deep links: /#calendar, /#meals/recipes, /#recipe/<id>, /#pick/<YYYY-MM-DD>, /#grocery
   const [h, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (VIEWS[h]) state.tab = h;
+  if (h === "more") { state.tab = "settings"; state.morePage = arg || null; }
   if (h === "meals" && arg === "recipes") state.mealsMode = "recipes";
   if (h === "recipe") { state.tab = "meals"; state.mealsMode = "recipes"; state.recipeOpen = arg; }
   renderClock();
@@ -1473,7 +1600,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   if (h === "weather") weatherFull();
   setInterval(pollRev, 4000);
   setInterval(async () => { await loadWeather(); render(); }, 10 * 60 * 1000);
-  setInterval(async () => { await Promise.all([loadEvents(), loadMonth()]); render(); }, 5 * 60 * 1000);
+  setInterval(async () => { await Promise.all([loadEvents(), loadMonth()]); render(); }, 60 * 1000);
   // At midnight "today" changes — redraw everything.
   let lastDay = isoDay(new Date());
   setInterval(() => { const d = isoDay(new Date()); if (d !== lastDay) { lastDay = d; loadMeals().then(render); } }, 30000);

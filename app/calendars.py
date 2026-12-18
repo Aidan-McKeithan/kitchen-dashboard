@@ -15,6 +15,8 @@ import httpx
 import icalendar
 import recurring_ical_events
 
+from . import gcal
+
 TZ = ZoneInfo("America/New_York")
 REFRESH_SECONDS = 900
 
@@ -30,6 +32,7 @@ def _load_config() -> list[dict]:
             "name": os.getenv(f"CAL{i}_NAME", f"Calendar {i}"),
             "color": os.getenv(f"CAL{i}_COLOR", "#5b9cf5"),
             "url": url,
+            "gid": gcal.calendar_id(url),   # Google calendar id, if it's a Google link
             # runtime state
             "cal": None, "fetched": 0.0, "error": None,
         })
@@ -84,16 +87,34 @@ def _events_for(c: dict, start: dt.datetime, end: dt.datetime) -> list[dict]:
     return out
 
 
+async def _live_events(c: dict, start: dt.datetime, end: dt.datetime) -> list[dict] | None:
+    """Events through the Google API, or None to fall back to the iCal link."""
+    if not gcal.live(c["gid"]):
+        return None
+    try:
+        evs = await gcal.events(c["gid"], start, end, TZ)
+        c["api_error"] = None
+    except Exception as e:
+        c["api_error"] = type(e).__name__
+        return None
+    return [{**e, "calendar": c["name"], "color": c["color"]} for e in evs]
+
+
 async def get_events(days: int, first: dt.date | None = None) -> list[dict]:
-    async with httpx.AsyncClient(timeout=15) as client:
-        await asyncio.gather(*(_refresh(client, c) for c in CALENDARS))
+    await gcal.prepare()
     if first is None:
         first = dt.datetime.now(TZ).date()
     today = dt.datetime.combine(first, dt.time(), TZ)
     end = today + dt.timedelta(days=days)
+    live = await asyncio.gather(*(_live_events(c, today, end) for c in CALENDARS))
+    # Only download iCal links for calendars the API didn't cover.
+    async with httpx.AsyncClient(timeout=15) as client:
+        await asyncio.gather(*(_refresh(client, c) for c, lv in zip(CALENDARS, live) if lv is None))
     events = []
-    for c in CALENDARS:
-        if c["cal"] is not None:
+    for c, lv in zip(CALENDARS, live):
+        if lv is not None:
+            events += lv
+        elif c["cal"] is not None:
             try:
                 events += _events_for(c, today, end)
             except Exception as e:
@@ -103,10 +124,22 @@ async def get_events(days: int, first: dt.date | None = None) -> list[dict]:
 
 
 def status() -> list[dict]:
-    return [{
-        "name": c["name"],
-        "color": c["color"],
-        "ok": c["cal"] is not None and c["error"] is None,
-        "error": c["error"],
-        "fetched": c["fetched"] if c["cal"] is not None else None,
-    } for c in CALENDARS]
+    out = []
+    for c in CALENDARS:
+        lv = gcal.live(c["gid"])
+        is_live = bool(lv) and not c.get("api_error")
+        out.append({
+            "id": c["id"],
+            "name": c["name"],
+            "color": c["color"],
+            "live": is_live,                                       # through the Google API (fast)
+            "writable": is_live and lv["role"] in ("owner", "writer"),
+            "ok": is_live or (c["cal"] is not None and c["error"] is None),
+            "error": None if is_live else c["error"],
+            "fetched": c["fetched"] if c["cal"] is not None else None,
+        })
+    return out
+
+
+def by_id(cid: int) -> dict | None:
+    return next((c for c in CALENDARS if c["id"] == cid), None)

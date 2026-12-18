@@ -16,13 +16,13 @@ BASE = Path(__file__).resolve().parent.parent
 load_dotenv(BASE / ".env")  # must happen before calendars reads env vars
 
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field, field_validator  # noqa: E402
 
 from fastapi import File, UploadFile  # noqa: E402
 
-from . import calendars, db, gallery, photos, recipe_reader, recipes, weather  # noqa: E402
+from . import calendars, db, gallery, gcal, photos, recipe_reader, recipes, weather  # noqa: E402
 
 
 @asynccontextmanager
@@ -525,5 +525,86 @@ def get_info():
 
 
 @app.get("/api/calendars")
-def get_calendars():
+async def get_calendars():
+    await gcal.prepare()
     return calendars.status()
+
+
+class EventIn(BaseModel):
+    cal: int                                   # dashboard calendar number (CAL<n>)
+    title: str = Field(min_length=1, max_length=200)
+    date: dt.date
+    all_day: bool = False
+    start: dt.time | None = None
+    end: dt.time | None = None
+
+
+@app.post("/api/events")
+async def add_event(body: EventIn):
+    c = calendars.by_id(body.cal)
+    if not c:
+        raise HTTPException(400, "unknown calendar")
+    if not body.all_day and (body.start is None or body.end is None):
+        raise HTTPException(400, "pick a start and end time")
+    try:
+        await gcal.add_event(c["gid"], body.title.strip(), body.date, body.all_day,
+                             body.start, body.end, str(calendars.TZ))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+# ---------- Google sign-in (see app/gcal.py for how it works) ----------
+@app.get("/api/google")
+async def google_status():
+    return {"configured": gcal.configured(), "accounts": gcal.accounts()}
+
+
+@app.get("/oauth/start", include_in_schema=False)
+def google_start():
+    if not gcal.configured():
+        raise HTTPException(400, "Google isn't set up on this Pi yet")
+    return RedirectResponse(gcal.start_url())
+
+
+def _done_page(msg: str, ok: bool) -> HTMLResponse:
+    color = "#7ee0a5" if ok else "#ff7b7b"
+    return HTMLResponse(f"""<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<body style="background:#0f1520;color:#f3f6fb;font-family:system-ui;display:grid;place-items:center;min-height:90vh;text-align:center">
+<div><h1 style="color:{color}">{msg}</h1><p><a style="color:#9cc0ee" href="/#settings">Back to the dashboard</a></p></div>""")
+
+
+@app.get("/oauth/callback", include_in_schema=False)
+async def google_callback(code: str = "", state: str = "", error: str = ""):
+    """Used when sign-in happens in a browser on the Pi itself."""
+    if error or not code:
+        return _done_page("Google sign-in was cancelled.", False)
+    try:
+        email = await gcal.finish(code, state)
+    except ValueError as e:
+        return _done_page(str(e), False)
+    db.rev += 1
+    return _done_page(f"Connected {email} ✓", True)
+
+
+class PasteIn(BaseModel):
+    url: str = Field(max_length=4000)
+
+
+@app.post("/api/google/paste")
+async def google_paste(body: PasteIn):
+    """Phones: the address of the page that didn't load finishes the sign-in."""
+    try:
+        code, state = gcal.parse_pasted(body.url)
+        email = await gcal.finish(code, state)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.rev += 1
+    return {"email": email}
+
+
+@app.delete("/api/google/{email}")
+def google_disconnect(email: str):
+    gcal.disconnect(email)
+    db.rev += 1
+    return {"ok": True}
