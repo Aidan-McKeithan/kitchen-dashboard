@@ -49,6 +49,9 @@ DEFAULT_SETTINGS = {
     "night_enabled": "1",
     "night_start": "23:00",
     "night_end": "06:00",
+    "slideshow_enabled": "1",
+    "slideshow_idle_min": "10",   # minutes untouched before photos start (wall screen only)
+    "slideshow_secs": "8",        # seconds per photo
 }
 
 

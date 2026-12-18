@@ -16,13 +16,13 @@ BASE = Path(__file__).resolve().parent.parent
 load_dotenv(BASE / ".env")  # must happen before calendars reads env vars
 
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field, field_validator  # noqa: E402
 
 from fastapi import File, UploadFile  # noqa: E402
 
-from . import calendars, db, photos, recipe_reader, recipes, weather  # noqa: E402
+from . import calendars, db, gallery, photos, recipe_reader, recipes, weather  # noqa: E402
 
 
 @asynccontextmanager
@@ -54,7 +54,21 @@ def index():
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
 def manifest():
-    return FileResponse(BASE / "static" / "manifest.webmanifest", media_type="application/manifest+json")
+    # Built on the fly so it points at this household's icon (family photo, if set).
+    m = json.loads((BASE / "static" / "manifest.webmanifest").read_text())
+    v = gallery.icon_version()
+    m["icons"] = [
+        {"src": f"/app-icon-180.png?v={v}", "sizes": "180x180", "type": "image/png"},
+        {"src": f"/app-icon-512.png?v={v}", "sizes": "512x512", "type": "image/png"},
+    ]
+    return JSONResponse(m, media_type="application/manifest+json")
+
+
+@app.get("/app-icon-{size}.png", include_in_schema=False)
+def app_icon(size: int):
+    if size not in (180, 512):
+        raise HTTPException(404)
+    return FileResponse(gallery.icon_path(size), media_type="image/png")
 
 
 # ---------- change polling ----------
@@ -359,6 +373,60 @@ def delete_recipe_photo(name: str):
     return {"ok": True}
 
 
+# ---------- slideshow photos & app icon ----------
+@app.post("/api/slides")
+def upload_slide(file: UploadFile = File(...)):
+    try:
+        name = gallery.save_slide(file.file.read(gallery.MAX_BYTES + 1))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.rev += 1
+    return {"name": name}
+
+
+@app.get("/api/slides")
+def list_slides():
+    return {"slides": gallery.list_slides(), "icon": gallery.has_icon(), "icon_v": gallery.icon_version()}
+
+
+@app.get("/slides/{name}", include_in_schema=False)
+def get_slide(name: str, thumb: bool = False):
+    try:
+        p = gallery.slide_path(name, thumb)
+    except ValueError:
+        raise HTTPException(404)
+    if not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/jpeg")
+
+
+@app.delete("/api/slides/{name}")
+def delete_slide(name: str):
+    try:
+        gallery.delete_slide(name)
+    except ValueError:
+        raise HTTPException(404)
+    db.rev += 1
+    return {"ok": True}
+
+
+@app.post("/api/app-icon")
+def upload_icon(file: UploadFile = File(...)):
+    try:
+        gallery.save_icon(file.file.read(gallery.MAX_BYTES + 1))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.rev += 1
+    return {"ok": True}
+
+
+@app.delete("/api/app-icon")
+def delete_icon():
+    gallery.delete_icon()
+    db.rev += 1
+    return {"ok": True}
+
+
 # ---------- reading photos into recipes (Claude) ----------
 @app.get("/api/recipe-reads")
 def list_recipe_reads():
@@ -391,8 +459,10 @@ def put_settings(values: dict[str, str]):
             raise HTTPException(400, f"unknown setting {k}")
         if k in ("night_start", "night_end") and not TIME_RE.match(v):
             raise HTTPException(400, f"{k} must be HH:MM")
-        if k == "night_enabled" and v not in ("0", "1"):
-            raise HTTPException(400, "night_enabled must be 0 or 1")
+        if k in ("night_enabled", "slideshow_enabled") and v not in ("0", "1"):
+            raise HTTPException(400, f"{k} must be 0 or 1")
+        if k in ("slideshow_idle_min", "slideshow_secs") and not (v.isdigit() and 1 <= int(v) <= 240):
+            raise HTTPException(400, f"{k} must be a number from 1 to 240")
         db.write("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)", (k, v))
     return get_settings()
 

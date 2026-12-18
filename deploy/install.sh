@@ -65,6 +65,7 @@ dashboard.db
 dashboard.db-journal
 *.tmp
 recipe-photos/thumbs/
+slideshow/thumbs/
 EOF
 for k in user.name user.email; do  # commit identity for backups = the code repo's
   v=$(git -C "$APP" config "$k" || true); [ -n "$v" ] && git -C "$APP/data" config "$k" "$v"

@@ -25,6 +25,8 @@ const state = {
   showAllPhotos: false,
   hostname: "",                                      // this Pi's network name (Settings help)
   reader: { enabled: false, jobs: [] },             // Claude reading photos into recipes
+  slides: [], icon: false, iconV: 0,                  // slideshow photos + custom app icon (More tab)
+  slideMsg: "",                                       // "Uploading 3 of 12…" for slideshow photos
   recipes: [], sections: [], pantry: [],              // recipe box (from /api/recipes)
   mealsMode: "plan",                                  // Meals tab: "plan" or "recipes"
   recipeOpen: null,                                   // id of the recipe being viewed
@@ -97,6 +99,7 @@ const ICONS = {
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
 };
 const icon = (name, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -160,7 +163,10 @@ async function loadPhotos() {
 async function loadRecipes() {
   try { const d = await api("/api/recipes"); state.recipes = d.recipes; state.sections = d.sections; state.pantry = d.pantry; } catch {}
 }
-async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes()]); }
+async function loadSlides() {
+  try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
+}
+async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides()]); }
 
 // Ask the server "has anything changed?" — cheap, so we can do it often.
 async function pollRev() {
@@ -205,7 +211,10 @@ function renderClock() {
   const now = new Date();
   const h = now.getHours();
   const greet = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  const kind = h >= 6 && h < 18 ? "sun" : "moon";
+  const today = state.weather?.daily?.[0];
+  const kind = today?.sunrise && today?.sunset
+    ? (now >= new Date(today.sunrise) && now < new Date(today.sunset) ? "sun" : "moon")
+    : (h >= 7 && h < 17 ? "sun" : "moon");          // fallback until the weather loads
   if ($("#greeting").dataset.v !== greet + kind) { // only touch the DOM when it changes
     $("#greeting").innerHTML = `${greet}! ${wxIcon(kind, "wx greet-ico")}`;
     $("#greeting").dataset.v = greet + kind;
@@ -702,6 +711,132 @@ function photoViewer(name) {
     </div>`);
 }
 
+// ---------- More tab: slideshow photos + app icon ----------
+function slideshowCard() {
+  const s = state.settings, on = s.slideshow_enabled === "1", n = state.slides.length;
+  const all = state.slides.slice().reverse(); // newest first
+  const opt = (vals, cur, unit) => vals.map((v) => `<option value="${v}" ${String(v) === cur ? "selected" : ""}>${v} ${unit}</option>`).join("");
+  return `<section class="card">
+    <div class="card-h"><h2>Slideshow</h2><span class="muted" style="font-size:.9rem">${n} photo${n === 1 ? "" : "s"}</span></div>
+    <div class="muted" style="font-size:.9rem;margin-bottom:.4rem">When nobody has touched the wall screen for a while, it shows these photos. Tap the screen to go back.</div>
+    <div class="set-row"><span>On</span><button class="switch ${on ? "on" : ""}" data-action="slideshow-toggle" aria-label="Slideshow"></button></div>
+    <div class="set-row"><span>Start after</span><select data-setting="slideshow_idle_min">${opt([2, 5, 10, 15, 30, 60], s.slideshow_idle_min, "min")}</select></div>
+    <div class="set-row"><span>Each photo</span><select data-setting="slideshow_secs">${opt([5, 8, 15, 30, 60], s.slideshow_secs, "sec")}</select></div>
+    ${KIOSK ? "" : `<label class="btn primary wide" style="margin-top:.5rem">${icon("plus")} Add photos
+      <input type="file" accept="image/*" multiple hidden data-slide-upload></label>`}
+    ${state.slideMsg ? `<div class="upload-msg">${esc(state.slideMsg)}</div>` : ""}
+    ${n ? `<div class="thumbs slides-grid">${all.map((name) => `
+      <button class="thumb" data-action="view-slide" data-name="${esc(name)}" aria-label="View photo">
+        <img src="/slides/${esc(name)}?thumb=1" loading="lazy" alt=""></button>`).join("")}</div>` : ""}
+  </section>`;
+}
+
+function iconCard() {
+  if (KIOSK) return "";
+  return `<section class="card">
+    <div class="card-h"><h2>App icon</h2></div>
+    <div class="icon-row">
+      <img class="icon-preview" src="/app-icon-180.png?v=${state.iconV}" alt="Current app icon">
+      <div class="muted" style="font-size:.9rem">The picture on your phone's home screen. After changing it, delete the old
+        home-screen icon and add it again (Share → <b>Add to Home Screen</b>).</div>
+    </div>
+    <div class="actions-row">
+      <label class="btn primary">Choose a photo<input type="file" accept="image/*" hidden data-icon-upload></label>
+      ${state.icon ? `<button class="btn" data-action="icon-reset">Use the plain icon</button>` : ""}
+    </div>
+  </section>`;
+}
+
+async function uploadSlides(files) {
+  const list = [...files];
+  let ok = 0, failed = 0;
+  for (let i = 0; i < list.length; i++) {
+    state.slideMsg = `Uploading ${i + 1} of ${list.length}…`;
+    render();
+    const fd = new FormData();
+    fd.append("file", list[i]);
+    try {
+      const res = await fetch("/api/slides", { method: "POST", body: fd });
+      if (!res.ok) throw new Error((await res.json()).detail || res.status);
+      ok++;
+    } catch (e) { failed++; console.warn("slide upload", list[i].name, e); }
+  }
+  state.slideMsg = `Added ${ok} photo${ok === 1 ? "" : "s"}` + (failed ? ` · ${failed} failed (try those again)` : " ✓");
+  await loadSlides();
+  render();
+  setTimeout(() => { state.slideMsg = ""; render(); }, 6000);
+}
+
+function slideViewer(name) {
+  openModal(`
+    <img class="photo-full" src="/slides/${esc(name)}" alt="Slideshow photo">
+    <div class="actions">
+      ${KIOSK ? "" : `<button class="btn danger" data-action="delete-slide" data-name="${esc(name)}">${icon("trash")} Remove</button>`}
+      <span class="spacer"></span>
+      <button class="btn primary" data-action="close">Close</button>
+    </div>`);
+}
+
+// Icon cropper: drag to move, slider to zoom, inside a square frame. The browser
+// cuts out the square and uploads just that.
+let crop = null;
+function iconCropper(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    openModal(`
+      <h3>Frame your icon</h3>
+      <div class="muted" style="margin-bottom:.7rem">Drag the photo to move it. Use the slider to zoom.</div>
+      <div class="crop-box" id="crop-box"><img id="crop-img" src="${url}" alt="" draggable="false"></div>
+      <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" style="width:100%;margin-top:.8rem">
+      <div class="actions">
+        <button class="btn" data-action="close">Cancel</button>
+        <button class="btn primary" data-action="icon-save">Save icon</button>
+      </div>`);
+    const box = $("#crop-box"), V = box.clientWidth;
+    crop = { img, url, V, base: V / Math.min(img.naturalWidth, img.naturalHeight), zoom: 1, x: 0, y: 0 };
+    crop.x = (V - img.naturalWidth * crop.base) / 2;   // start centered
+    crop.y = (V - img.naturalHeight * crop.base) / 2;
+    drawCrop();
+    let drag = null;
+    box.addEventListener("pointerdown", (e) => { drag = { px: e.clientX, py: e.clientY, x: crop.x, y: crop.y }; box.setPointerCapture(e.pointerId); });
+    box.addEventListener("pointermove", (e) => { if (!drag) return; crop.x = drag.x + e.clientX - drag.px; crop.y = drag.y + e.clientY - drag.py; drawCrop(); });
+    box.addEventListener("pointerup", () => { drag = null; });
+    $("#crop-zoom").addEventListener("input", (e) => {
+      const old = crop.base * crop.zoom, c = crop.V / 2;      // zoom around the middle of the frame
+      crop.zoom = +e.target.value;
+      const k = crop.base * crop.zoom / old;
+      crop.x = c - (c - crop.x) * k; crop.y = c - (c - crop.y) * k;
+      drawCrop();
+    });
+  };
+  img.onerror = () => toast("Couldn't open that photo. Try a JPEG or a screenshot of it.");
+  img.src = url;
+}
+function drawCrop() {
+  const s = crop.base * crop.zoom, w = crop.img.naturalWidth * s, h = crop.img.naturalHeight * s;
+  crop.x = Math.min(0, Math.max(crop.V - w, crop.x));     // never show empty space in the frame
+  crop.y = Math.min(0, Math.max(crop.V - h, crop.y));
+  const el = $("#crop-img");
+  el.style.width = w + "px"; el.style.height = h + "px";
+  el.style.transform = `translate(${crop.x}px, ${crop.y}px)`;
+}
+async function saveIcon() {
+  const s = crop.base * crop.zoom, c = document.createElement("canvas");
+  c.width = c.height = 512;
+  c.getContext("2d").drawImage(crop.img, -crop.x / s, -crop.y / s, crop.V / s, crop.V / s, 0, 0, 512, 512);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  const fd = new FormData();
+  fd.append("file", blob, "icon.png");
+  const res = await fetch("/api/app-icon", { method: "POST", body: fd });
+  if (!res.ok) throw new Error("Couldn't save the icon");
+  URL.revokeObjectURL(crop.url);
+  crop = null;
+  closeModal();
+  await loadSlides();
+  toast("Icon saved. Now re-add it to your home screen.");
+}
+
 function settingsView() {
   const s = state.settings;
   const on = s.night_enabled === "1";
@@ -710,7 +845,9 @@ function settingsView() {
     <div class="set-row"><span class="legend"><span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span></span>
       <span class="${c.ok ? "green" : "muted"}">${c.ok ? "Connected" : esc(c.error || "Not loaded")}</span></div>`).join("");
   return `
-  <div class="page-h"><h2>Settings</h2></div>
+  <div class="page-h"><h2>More</h2></div>
+  ${slideshowCard()}
+  ${iconCard()}
   <section class="card">
     <div class="card-h"><h2>Night mode</h2></div>
     <div class="muted" style="font-size:.9rem;margin-bottom:.4rem">The wall screen goes black overnight. Tap it to wake for 2 minutes.</div>
@@ -870,6 +1007,17 @@ document.addEventListener("click", (ev) => {
       if (confirm("Delete this photo?")) { closeModal(); act(() => api(`/api/recipe-photos/${el.dataset.name}`, { method: "DELETE" })); }
       break;
     case "goto": state.tab = el.dataset.tabTarget; render(); break;
+    case "slideshow-toggle":
+      act(() => api("/api/settings", { method: "PUT", body: { slideshow_enabled: state.settings.slideshow_enabled === "1" ? "0" : "1" } }));
+      break;
+    case "view-slide": slideViewer(el.dataset.name); break;
+    case "delete-slide":
+      if (confirm("Remove this photo from the slideshow?")) { closeModal(); act(() => api(`/api/slides/${el.dataset.name}`, { method: "DELETE" })); }
+      break;
+    case "icon-save": act(saveIcon); break;
+    case "icon-reset":
+      if (confirm("Go back to the plain icon?")) act(() => api("/api/app-icon", { method: "DELETE" }));
+      break;
     case "night-toggle":
       act(() => api("/api/settings", { method: "PUT", body: { night_enabled: state.settings.night_enabled === "1" ? "0" : "1" } }));
       break;
@@ -904,6 +1052,8 @@ document.addEventListener("submit", (ev) => {
 
 document.addEventListener("change", (ev) => {
   if (ev.target.matches("[data-upload]") && ev.target.files.length) { uploadPhotos(ev.target.files); return; }
+  if (ev.target.matches("[data-slide-upload]") && ev.target.files.length) { uploadSlides(ev.target.files); return; }
+  if (ev.target.matches("[data-icon-upload]") && ev.target.files.length) { iconCropper(ev.target.files[0]); ev.target.value = ""; return; }
   if (ev.target.matches("[data-side]")) {
     const sides = state.mealDraft.sides, id = ev.target.dataset.side;
     ev.target.checked ? sides.add(id) : sides.delete(id);
@@ -961,10 +1111,76 @@ if (KIOSK) {
   setInterval(() => { const n = new Date(); if (n.getHours() === 3 && n.getMinutes() === 30) location.reload(); }, 60000);
 }
 
+// ---------- slideshow (wall screen only) ----------
+// After N minutes with no touch, cross-fade through the household's photos
+// (shuffled). A tap anywhere goes back to Home. Night mode wins over it.
+const show = { on: false, order: [], layer: 0, next: 0 };
+
+function slideshowWanted() {
+  const s = state.settings;
+  return KIOSK && s.slideshow_enabled === "1" && state.slides.length > 0
+    && Date.now() - lastTouch > (+s.slideshow_idle_min || 10) * 60000
+    && $("#modal").hidden && $("#night").hidden
+    && !(state.tab === "meals" && state.recipeOpen);     // don't cover a recipe someone is cooking from
+}
+
+function nextSlide() {
+  if (!show.order.length) {                               // reshuffle each time we run out
+    show.order = state.slides.slice();
+    for (let i = show.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [show.order[i], show.order[j]] = [show.order[j], show.order[i]]; }
+  }
+  const name = show.order.pop();
+  if (!state.slides.includes(name)) return;               // deleted meanwhile; try again next tick
+  const img = new Image();
+  img.onload = () => {                                    // only fade once it's fully loaded
+    if (!show.on) return;
+    const layers = document.querySelectorAll("#slideshow .slide");
+    show.layer ^= 1;
+    const el = layers[show.layer];
+    el.innerHTML = `<div class="slide-bg" style="background-image:url('/slides/${name}?thumb=1')"></div><img src="${img.src}" alt="">`;
+    el.classList.add("on");
+    layers[show.layer ^ 1].classList.remove("on");
+  };
+  img.src = `/slides/${name}`;
+}
+
+function slideInfo() {
+  const now = new Date();
+  $("#slide-clock").textContent = fmtTime(now);
+  const soon = state.events.find((e) => !e.all_day && evEnd(e) > now && evStart(e) - now < 24 * 3600000);
+  $("#slide-next").innerHTML = soon
+    ? `<i style="background:${esc(soon.color)}"></i>${esc(soon.title)} · ${esc(dayLabel(evStart(soon)))} ${esc(fmtShortTime(evStart(soon)))}`
+    : "";
+}
+
+function stopSlideshow() {
+  show.on = false;
+  $("#slideshow").hidden = true;
+  document.documentElement.classList.remove("slideshow-on");
+  document.querySelectorAll("#slideshow .slide").forEach((l) => { l.classList.remove("on"); l.innerHTML = ""; });
+}
+
+function tickSlideshow() {                                // called every second
+  if (!KIOSK) return;
+  if (!show.on && slideshowWanted()) {
+    show.on = true; show.order = []; show.next = 0;
+    state.tab = "home"; state.recipeOpen = null; render(); // so a tap lands on Home
+    $("#slideshow").hidden = false;
+    document.documentElement.classList.add("slideshow-on");  // hides the page's scrollbar
+  }
+  if (!show.on) return;
+  if (!$("#night").hidden || state.settings.slideshow_enabled !== "1" || !state.slides.length) { stopSlideshow(); return; }
+  slideInfo();
+  if (Date.now() >= show.next) { show.next = Date.now() + (+state.settings.slideshow_secs || 8) * 1000; nextSlide(); }
+}
+
+$("#slideshow").addEventListener("click", (ev) => { ev.stopPropagation(); stopSlideshow(); });
+
 // ---------- start ----------
 document.querySelectorAll(".tabs button").forEach((b) => {
   const t = b.dataset.tab;
-  b.innerHTML = `${icon(t)}<span>${t[0].toUpperCase() + t.slice(1)}</span>`;
+  const label = t === "settings" ? "More" : t[0].toUpperCase() + t.slice(1); // last tab = less-used stuff
+  b.innerHTML = `${icon(t === "settings" ? "more" : t)}<span>${label}</span>`;
 });
 
 (async function start() {
@@ -974,7 +1190,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   if (h === "meals" && arg === "recipes") state.mealsMode = "recipes";
   if (h === "recipe") { state.tab = "meals"; state.mealsMode = "recipes"; state.recipeOpen = arg; }
   renderClock();
-  setInterval(() => { renderClock(); updateNight(); }, 1000);
+  setInterval(() => { renderClock(); updateNight(); tickSlideshow(); }, 1000);
   render();
   await Promise.all([pollRev(), loadWeather(), loadEvents()]);
   render();

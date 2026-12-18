@@ -320,3 +320,25 @@ select { width: 100%; }
 @media (max-width: 520px) { .meal-row .m { display: none; } .meal-row .d { width: 5.5rem; } }
 /* Wide screens: recipe list in two columns. */
 @media (min-width: 900px) { #recipe-results { columns: 2; column-gap: 2.5rem; } .recipe-row { break-inside: avoid; } }
+
+/* ---------- More tab: slideshow photos + app icon ---------- */
+.slides-grid .thumb { aspect-ratio: 1; }
+.icon-row { display: flex; gap: 1rem; align-items: center; }
+.icon-preview { width: 4.5rem; height: 4.5rem; border-radius: 1rem; flex: none; object-fit: cover; background: var(--panel); }
+.actions-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; }
+.set-row select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.6rem; font-size: 1rem; }
+.crop-box { position: relative; width: min(18rem, 100%); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 1.4rem; background: #000; touch-action: none; cursor: grab; }
+.crop-box img { position: absolute; left: 0; top: 0; max-width: none; user-select: none; pointer-events: none; }
+
+/* ---------- slideshow (wall screen) ---------- */
+#slideshow { position: fixed; inset: 0; z-index: 15; background: #000; cursor: none; }
+#slideshow .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease; overflow: hidden; }
+#slideshow .slide.on { opacity: 1; }
+#slideshow .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* the same photo, blurred and stretched, fills the side bars of tall photos */
+#slideshow .slide-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(30px) brightness(0.45); }
+#slide-info { position: absolute; right: 1.6rem; bottom: 1.3rem; text-align: right; text-shadow: 0 2px 8px #000; }
+#slide-clock { font-size: 3.2rem; font-weight: 700; color: #fff; line-height: 1; }
+#slide-next { margin-top: 0.4rem; font-size: 1.15rem; color: #e8eef7; }
+#slide-next i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.45rem; }
+html.slideshow-on { overflow: hidden; }
