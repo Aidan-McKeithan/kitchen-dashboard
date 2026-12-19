@@ -69,5 +69,8 @@ CREATE TABLE settings (
 INSERT INTO "settings" VALUES('night_enabled','1');
 INSERT INTO "settings" VALUES('night_start','21:10');
 INSERT INTO "settings" VALUES('night_end','07:00');
+INSERT INTO "settings" VALUES('slideshow_enabled','1');
+INSERT INTO "settings" VALUES('slideshow_idle_min','10');
+INSERT INTO "settings" VALUES('slideshow_secs','5');
 CREATE INDEX items_list ON items(list);
 COMMIT;
