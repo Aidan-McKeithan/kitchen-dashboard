@@ -62,33 +62,55 @@ We must be able to add/check off to-dos and set meals from our phones on the hom
 ### Network
 - Reach the Pi as machouse.local. Plan to set a DHCP reservation in the router. scp from Windows works.
 
-## Current setup (as built)
-- Code: `app/` (FastAPI: main.py API, db.py SQLite at data/dashboard.db, weather.py, calendars.py), `static/` (index.html, style.css, app.js).
-- Calendars + location live in `.env` (gitignored): CAL<n>_NAME / CAL<n>_COLOR / CAL<n>_URL. Configured: CAL1 Aidan (blue), CAL2 Holidays (green), CAL3 Kaitlyn (pink), CAL4 Aidan Events (purple; shared "Aidan Events / To-Do" calendar Kaitlyn manages).
-- Server: systemd *user* service `kitchen-dashboard` (deploy/kitchen-dashboard.service, symlinked into ~/.config/systemd/user). `systemctl --user restart kitchen-dashboard` after backend changes; front-end changes just need a page reload.
-- Kiosk: ~/.config/labwc/autostart (copy of deploy/labwc-autostart) runs deploy/kiosk.sh via lwrespawn → Chromium `--kiosk --ozone-platform=wayland --password-store=basic` at http://localhost:8000/?kiosk. (Without --password-store=basic Chromium hangs on the keyring; without --ozone-platform=wayland it fails looking for X11.)
-- Display orientation: currently LANDSCAPE (waiting on a vertical mount). Switch with `deploy/rotate.sh portrait` or `deploy/rotate.sh landscape` — copies deploy/kanshi.<mode>.config to ~/.config/kanshi/config and applies it live. Portrait = transform 90 (use 270 if upside-down). The page layout adapts automatically to either.
-- MagicMirror: stopped in pm2 (`pm2 stop MagicMirror && pm2 save`). Fallback: `pm2 start MagicMirror`.
-- Household data vs code (2026-12-16): ALL per-household data lives in data/ (gitignored by the code repo): dashboard.db, recipes.json, recipe-photos/. data/ is its own git repo pushed to the `data` branch of the same GitHub repo by deploy/backup.sh (nightly, kitchen-backup.timer): it commits recipes.json, dashboard.sql (text dump of the db) and photos (thumbs excluded; rebuilt on demand). `main` = code only, so other households can fork it.
-- Recipe-book photos: uploaded from phones on the Meals tab -> data/recipe-photos/<name>.jpg (+ thumbs/). HEIC auto-converted to JPEG.
-- Recipe box: data/recipes.json (new households start empty with DEFAULT_PANTRY). Started with 29 recipes transcribed from Kaitlyn's book (page photos in data/recipe-photos); ingredients stored as {qty, unit, item, note, optional}; `check` = things for her to verify; `pairs_with` = linked sides. app/recipes.py parses ingredient lines and builds the combined grocery list (pantry staples excluded). Meals can link recipe_id + sides. UI: Meals tab = Plan | Recipes; deep links /#recipe/<id>, /#pick/<day>, /#grocery.
-- Auto photo->recipe (2026-12-16): app/recipe_reader.py. After an upload the page calls POST /api/recipe-reads {photos:[...]} (max 10); a background thread sends the photos (shrunk to 1568px) to Claude (claude-opus-5-5, structured output) and adds the recipes with a check flag + photo links (`photos` list). Needs ANTHROPIC_API_KEY in .env (hidden in the UI without it). Job status is in memory only. Photo viewer has "Make recipe from this" for re-reads.
-- Siri: POST /api/lists/{grocery|todo}/quick-add {text} splits on commas/"and", skips duplicates, returns {message} for Siri to speak.
-- Phones: http://machouse.local:8000 (or http://192.168.1.2:8000); `?kiosk` adds night-mode blanking + auto-return to Home.
-- Linger enabled (`loginctl enable-linger ahmckeit`), so the user service runs even with no login session.
-- Tailscale installed on the Pi (MagicDNS on). Away access: http://machouse:8000 (Tailscale IP 100.77.138.81). Fiancée to be invited to the tailnet later.
-- GitHub backup: private repo git@github.com:Aidan-McKeithan/kitchen-dashboard.git (Pi SSH key ~/.ssh/id_ed25519 added to GitHub). Push after each commit. .env and data/ are NOT in git.
+## Current setup (as built, updated 2026-12-18)
 
-## Open items / next steps (as of 2026-11-16)
-- Test a full reboot (`sudo reboot`): confirm server, kiosk, Tailscale come back and MagicMirror stays stopped.
-- Switch to portrait when the vertical mount arrives (`deploy/rotate.sh portrait`).
-- Ideas queued: recipe box + pick recipes in Meals + auto-generate weekly grocery list (ask what format Kaitlyn's recipe book is: physical/app/links);
-  nightly backup of data/dashboard.db; optional PIN; Google Calendar API if iCal delay is annoying.
-- Roadmap (agreed order):
-  1. Siri Shortcut: "Hey Siri, add X to groceries" -> POST /api/lists/grocery over Tailscale (no app changes needed).
-  2. DONE 2026-11-16: recipe box + recipe picking in Meals + weekly grocery list builder. Follow-up: Kaitlyn to review 7 flagged recipes; existing plan entries (Nov 16–20) are plain text, not linked to recipes.
-  3. Common-item suggestions on Groceries from purchase history (frequency/interval of items added/checked; no AI).
-  4. AI voice commands from the phone page ("add milk, tacos on Thursday"); wall-screen voice later would need a USB mic.
-- Other households: deploy/install.sh sets up a fresh Pi (packages, venv, .env from deploy/env.example, data/ + backup, systemd units, linger, kiosk autostart, kanshi, no blanking). Plan: each household gets its own GitHub repo (a copy of this one, `upstream` remote = this repo) so shared features merge in and household-only features stay there. Rachel's unit (sister-in-law, built 2026-12-17): Pi 5 4GB, hostname rachel-kitchen (rachel-kitchen.local), user rachel (passwordless sudo, SSH key-only: this Pi's key), repo git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git (her Pi has its own deploy key), Franklinton NC weather, CXK CF15T 15.6" touchscreen (SiS USB touch), landscape. Set up by hand following install.sh. Code reaches it by: push to her repo, then `ssh rachel@rachel-kitchen.local 'cd kitchen-dashboard && git pull && systemctl --user restart kitchen-dashboard'`.
-- Tailscale: Kaitlyn's phone (iphone-13) joined via auth key, listed under Aidan's account. Tailnet owner = Aidan's Google login (check `tailscale status` for which). rachel-kitchen joined 2026-12-18 (SSH via `rachel@rachel-kitchen` works). Rachel's phone: her OWN Tailscale account + a share link for rachel-kitchen (Christmas gift, so share link goes on a card). Not done yet: disable key expiry on both Pis; her calendar iCal links (need her Google login, probably on Christmas); deploy key on her repo; her Wi-Fi.
-- Feature ideas from Aidan (2026-12-18, discuss before building): (1) photo slideshow / screensaver that shuffles pictures after the screen hasn't been touched for a while (Aidan will provide photos); (2) an extra section/tab at the end, e.g. a "whiteboard" (draw/scribble notes).
+### Code layout
+- `app/` (FastAPI): main.py (API + routes), db.py (SQLite at data/dashboard.db, settings, `rev` counter), weather.py (Open-Meteo, 10 days + hourly), calendars.py (iCal + live Google), gcal.py (Google Apps Script link), recipes.py, recipe_reader.py (Claude photo->recipe), photos.py (recipe photos), gallery.py (slideshow photos, app icon, whiteboard).
+- `static/`: index.html, style.css, app.js (plain JS, no framework). Clients poll `/api/rev` every 4 s and re-render when it changes, so edits from any phone show everywhere within ~4 s (settings too). Static files are served no-cache.
+- `deploy/`: install.sh (fresh Pi setup), kiosk.sh, labwc-autostart, kitchen-dashboard.service, kitchen-backup.service/.timer + backup.sh, rotate.sh + kanshi configs, env.example.
+
+### Running it
+- Server: systemd *user* service `kitchen-dashboard` (symlinked into ~/.config/systemd/user). `systemctl --user restart kitchen-dashboard` after backend changes; front-end changes just need a page reload. Linger is on, so it runs with no login.
+- Kiosk: ~/.config/labwc/autostart runs deploy/kiosk.sh via lwrespawn -> Chromium `--kiosk --ozone-platform=wayland --password-store=basic` at http://localhost:8000/?kiosk. Reload the wall screen with `pkill -o -x chromium` (lwrespawn restarts it). Kiosk also reloads itself nightly at 3:30.
+- `?kiosk` mode: night-mode blanking, auto-return to Home, idle slideshow, built-in on-screen keyboard, modals auto-close (weather after 2 min, others 3 min).
+- Display: LANDSCAPE for now. `deploy/rotate.sh portrait|landscape` (portrait = transform 90; use 270 if upside-down). Layout adapts automatically.
+- MagicMirror: stopped in pm2. Fallback: `pm2 start MagicMirror`.
+- Screenshots of the wall: `XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-0 grim -s 0.5 out.png`. Headless Chromium screenshots come out blank on this Pi; to view another page, open a temporary kiosk Chromium with its own `--user-data-dir`, grim it, then kill only that one.
+
+### Data vs code
+- ALL per-household data lives in data/ (gitignored by the code repo): dashboard.db, recipes.json, recipe-photos/, slideshow/, app-icon-*.png, whiteboard.png. data/ is its own git repo pushed to the `data` branch of the same GitHub repo by deploy/backup.sh (nightly 2:30 AM, kitchen-backup.timer; commits a text dump dashboard.sql + files; thumbs excluded, rebuilt on demand). `main` = code only.
+- Secrets (gitignored, chmod 600, NOT backed up anywhere): `.env` (calendar iCal URLs CAL<n>_NAME/COLOR/URL, location, ANTHROPIC_API_KEY) and `secrets/google.json` (Apps Script links + tokens). If the SD card dies: re-copy iCal links from Google Calendar settings and re-Connect each Google account.
+- Never print secret URLs or keys; never ask for keys/passwords in chat (use `read -s` over SSH).
+
+### Features
+- Tabs: Home, Calendar, Lists, Meals, More.
+- Home: greeting (sun/moon follows real sunrise/sunset) + date + clock, Weather (tap -> full-screen forecast: now, next 24 h, 10 days with low-high bars and rain %; deep link /#weather), Today's Schedule, To-do, Dinner Tonight, Upcoming Events.
+- Calendars: configured in .env (ours: Aidan blue, Holidays green, Kaitlyn pink, Aidan Events purple). Live Google: each Google account deploys a personal Apps Script web app (More > Calendars > Connect a Google account, done on a computer: paste the script at script.google.com, Deploy > Web app, Execute as Me, Anyone, paste the /exec URL back). The calendar ID is taken from the iCal URL, so matching calendars switch to "Live" automatically (60 s cache, one call per account). Live calendars that you own get "+ Add event" on the Calendar tab. If the script fails, it falls back to iCal ("Slow link", Google delays several hours). Google OAuth app route was abandoned: Google won't publish a personal app without homepage + privacy-policy URLs. Connected so far: Aidan's account.
+- Lists: to-do + grocery. Siri: POST /api/lists/{grocery|todo}/quick-add {text} (splits on commas/"and", skips duplicates, returns {message}).
+- Meals: 14-day plan + recipe box (data/recipes.json, ~37 recipes from Kaitlyn's book; `check` = things for her to verify; `pairs_with` = sides) + grocery list builder (pantry staples excluded). Deep links /#recipe/<id>, /#pick/<day>, /#grocery.
+- Recipe photos from phones (HEIC auto-converted). Auto photo->recipe: recipe_reader.py sends photos to Claude (claude-opus-5-5, structured output). Needs ANTHROPIC_API_KEY in .env (hidden in the UI without it). Out of credit shows a clear message; the photo stays saved and "Make recipe from this" retries.
+- More tab = menu, each item opens its own page (deep link /#more/<page>): Whiteboard (shared finger/phone drawing, saved to data/whiteboard.png), Slideshow (wall screen idle photos; default 10 min idle, 8 s per photo; tap to stop), App icon (phones only; crop a family photo -> dynamic manifest + apple-touch-icon), Night mode, Pantry (phones only), Calendars (status + Google connect), Phone address.
+- On-screen keyboard: drawn by the page itself (app.js `kb*`), kiosk only, finger taps only. squeekboard does NOT work (hidden behind fullscreen Chromium in labwc); don't add Chromium IME flags.
+
+### Network / access
+- Home: http://machouse.local:8000. LAN IP changes (was .2, now .3; no DHCP reservation yet), so don't rely on IPs.
+- Tailscale (MagicDNS) on the Pi; key expiry disabled. Phones use ONE home-screen app at http://machouse:8000 (works home and away). Kaitlyn's iPhone is on the tailnet.
+- Remote work: from a laptop with Tailscale signed into the same account: `ssh ahmckeit@machouse`, `cd kitchen-dashboard`, `claude --continue`.
+- GitHub: private repo git@github.com:Aidan-McKeithan/kitchen-dashboard.git (this Pi's ~/.ssh/id_ed25519). Push after each commit. Commit identity: Aidan / ahmckeit@machouse.local (never a personal email).
+
+## Rachel's unit (sister-in-law; Christmas gift; setup done 2026-12-18)
+- Pi 5 4GB, hostname rachel-kitchen, user rachel (passwordless sudo, SSH key-only with this Pi's key). Reach it as `rachel@rachel-kitchen` (Tailscale) or rachel-kitchen.local (same LAN).
+- Repo git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git (her Pi has its own deploy key). Commit identity there: Rachel Kitchen / rachel@rachel-kitchen.local.
+- Franklinton NC weather, CXK CF15T 15.6" touchscreen (SiS USB touch), landscape. On her tailnet node, key expiry disabled; her home Wi-Fi saved; 7 calendars in her .env; nightly data backup running.
+- Deploy shared code to her: `git push origin main && git push git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git main && ssh rachel@rachel-kitchen 'cd kitchen-dashboard && git pull -q && systemctl --user restart kitchen-dashboard && pkill -o -x chromium'`.
+- Phones: Rachel and her husband each use their OWN free Tailscale account + a share link for rachel-kitchen (no access to our devices). App address http://rachel-kitchen:8000.
+
+## Open items (as of 2026-12-18)
+- Christmas at Rachel's: connect her Google account (Apps Script, on her laptop); add husband's calendar (+ Chi O if wanted) to her .env; share links + home-screen app for her and her husband; confirm it's on her Wi-Fi.
+- Before Christmas: install Tailscale on Aidan's Mac and test SSH + `claude --continue`.
+- Connect Kaitlyn's Google account (Apps Script) on our Pi; test Add event end to end.
+- Anthropic API: one account, $5 prepaid, auto-reload OFF, one key per Pi ("machouse", "rachel-kitchen"), added with `read -s`. Then test one photo.
+- Family photos for slideshow + app icon on both dashboards; re-add home-screen icons after.
+- Kaitlyn may get a touchscreen for our wall (keyboard ready); portrait mount pending.
+- Test a full reboot (server, kiosk, Tailscale come back; MagicMirror stays stopped).
+- Lower priority: DHCP reservation; Kaitlyn to review flagged recipes; grocery suggestions from history; API usage line in More; whiteboard preview on Home; AI voice commands; optional PIN.
