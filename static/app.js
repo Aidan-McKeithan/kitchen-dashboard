@@ -153,7 +153,7 @@ async function loadMeals() {
 }
 async function loadSettings() {
   state.settings = await api("/api/settings");
-  if (!state.hostname) try { state.hostname = (await api("/api/info")).hostname; } catch {}
+  if (!state.hostname) try { const i = await api("/api/info"); state.hostname = i.hostname; state.tsname = i.tsname; } catch {}
 }
 async function loadWeather() {
   try { state.weather = await api("/api/weather"); } catch (e) { console.warn("weather", e); }
@@ -1052,12 +1052,17 @@ function calendarsCard() {
   </section>`;
 }
 function phoneCard() {
+  const h = esc(state.hostname), full = state.tsname ? esc(state.tsname) : "";
   return `<section class="card">
     <div class="card-h"><h2>Use it from your phone</h2></div>
-    <div style="line-height:1.6"><code style="font-size:1.1rem">http://${esc(state.hostname)}:8000</code><br>
+    <div style="line-height:1.6">
     <span class="muted" style="font-size:.9rem">Works at home <b>and</b> away while the Tailscale app is on. Open it in Safari → Share →
-    <b>Add to Home Screen</b>. One icon is all you need.</span><br>
-    <span class="muted" style="font-size:.85rem">If Tailscale is off, at home only: <code>http://${esc(state.hostname)}.local:8000</code></span></div>
+    <b>Add to Home Screen</b>. One icon is all you need.</span>
+    ${full ? `<div style="margin-top:.6rem"><b>Everyone</b> (anyone this dashboard was shared with):<br>
+      <code style="font-size:1.05rem;word-break:break-all">http://${full}:8000</code></div>` : ""}
+    <div style="margin-top:.6rem">${full ? `Shortcut that only works on the <b>owner's</b> Tailscale account:<br>` : ""}
+      <code style="font-size:1.05rem">http://${h}:8000</code></div>
+    <div class="muted" style="font-size:.85rem;margin-top:.6rem">If Tailscale is off, at home only: <code>http://${h}.local:8000</code></div></div>
     <div class="muted" style="font-size:.85rem;margin-top:.5rem">You're connected to <code>${esc(location.host)}</code></div>
   </section>`;
 }

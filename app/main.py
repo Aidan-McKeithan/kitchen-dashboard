@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import re
 import socket
+import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -518,10 +519,27 @@ async def get_events(days: int = 30, start: str | None = None):
     return await calendars.get_events(max(1, min(days, 90)), first)
 
 
+_ts_name = None
+
+
+def _tailscale_name():
+    """Full Tailscale name (e.g. name.tailXXXX.ts.net). People this Pi is
+    *shared* with must use it; the short name only works on the owner's devices."""
+    global _ts_name
+    if _ts_name is None:
+        try:
+            out = subprocess.run(["tailscale", "status", "--self", "--json"],
+                                 capture_output=True, text=True, timeout=5).stdout
+            _ts_name = json.loads(out)["Self"]["DNSName"].rstrip(".")
+        except Exception:
+            return ""   # not cached, so it's retried next time
+    return _ts_name
+
+
 @app.get("/api/info")
 def get_info():
-    """This Pi's network name, for the "open on your phone" help on Settings."""
-    return {"hostname": socket.gethostname().lower()}
+    """This Pi's network names, for the "open on your phone" help in More."""
+    return {"hostname": socket.gethostname().lower(), "tsname": _tailscale_name()}
 
 
 @app.get("/api/calendars")

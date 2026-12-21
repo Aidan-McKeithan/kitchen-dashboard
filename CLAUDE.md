@@ -103,10 +103,10 @@ We must be able to add/check off to-dos and set meals from our phones on the hom
 - Repo git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git (her Pi has its own deploy key). Commit identity there: Rachel Kitchen / rachel@rachel-kitchen.local.
 - Franklinton NC weather, CXK CF15T 15.6" touchscreen (SiS USB touch), landscape. On her tailnet node, key expiry disabled; her home Wi-Fi saved; 7 calendars in her .env; nightly data backup running.
 - Deploy shared code to her: `git push origin main && git push git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git main && ssh rachel@rachel-kitchen 'cd kitchen-dashboard && git pull -q && systemctl --user restart kitchen-dashboard && pkill -o -x chromium'`.
-- Phones: Rachel and her husband each use their OWN free Tailscale account + a share link for rachel-kitchen (no access to our devices). App address http://rachel-kitchen:8000.
+- Phones: Rachel and her husband each use their OWN free Tailscale account + a share link for rachel-kitchen (no access to our devices). They MUST use the full name http://rachel-kitchen.<tailnet>.ts.net:8000 (shown on More > Phone address); the short name only resolves on the owner's account. Sharing gotcha: the invitee must open the share link in Safari and tap Accept (machine then shows "Shared out" in the admin console). Husband connected 2026-12-21.
 
 ## Open items (as of 2026-12-18)
-- Christmas at Rachel's: connect her Google account (Apps Script, on her laptop); add husband's calendar (+ Chi O if wanted) to her .env; share links + home-screen app for her and her husband; confirm it's on her Wi-Fi.
+- Christmas at Rachel's: connect her Google account (Apps Script, on her laptop); add husband's calendar (+ Chi O if wanted) to her .env; share link + home-screen app (full ts.net address) for Rachel; confirm it's on her Wi-Fi.
 - Before Christmas: install Tailscale on Aidan's Mac and test SSH + `claude --continue`.
 - Connect Kaitlyn's Google account (Apps Script) on our Pi; test Add event end to end.
 - Anthropic API: one account, $5 prepaid, auto-reload OFF, one key per Pi ("machouse", "rachel-kitchen"), added with `read -s`. Then test one photo.
