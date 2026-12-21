@@ -112,5 +112,5 @@ We must be able to add/check off to-dos and set meals from our phones on the hom
 - Anthropic API: one account, $5 prepaid, auto-reload OFF, one key per Pi ("machouse", "rachel-kitchen"), added with `read -s`. Then test one photo.
 - Family photos for slideshow + app icon on both dashboards; re-add home-screen icons after.
 - Kaitlyn may get a touchscreen for our wall (keyboard ready); portrait mount pending.
-- Test a full reboot (server, kiosk, Tailscale come back; MagicMirror stays stopped).
+- DONE 2026-12-18: full power-off/on test (server, kiosk, Tailscale came back; MagicMirror stayed stopped).
 - Lower priority: DHCP reservation; Kaitlyn to review flagged recipes; grocery suggestions from history; API usage line in More; whiteboard preview on Home; AI voice commands; optional PIN.
