@@ -11,9 +11,7 @@ INSERT INTO "items" VALUES(17,'todo','Add sauce recipes to this app',0,'2026-11-
 INSERT INTO "items" VALUES(19,'todo','Feature to always update new recipes',0,'2026-11-19 21:34:05',NULL);
 INSERT INTO "items" VALUES(26,'todo','Buy unity ceremony and vow books',0,'2026-12-03 09:58:06',NULL);
 INSERT INTO "items" VALUES(29,'todo','Buy dress for Abby’s wedding',0,'2026-12-03 10:00:49',NULL);
-INSERT INTO "items" VALUES(30,'todo','Buy Connor & Rachel’s and Mrs Karen & Mr Larry’s gifts',0,'2026-12-11 14:55:13',NULL);
 INSERT INTO "items" VALUES(31,'todo','Add Jake to men’s warehouse',0,'2026-12-14 08:35:22',NULL);
-INSERT INTO "items" VALUES(32,'todo','??? Remove Trent & Jack, add Mason',0,'2026-12-14 08:35:35',NULL);
 CREATE TABLE meals (
     day      TEXT PRIMARY KEY,          -- YYYY-MM-DD
     name     TEXT NOT NULL,
@@ -56,12 +54,12 @@ INSERT INTO "meals" VALUES('2026-12-16','Honey Garlic Chicken',NULL,NULL,NULL,NU
 INSERT INTO "meals" VALUES('2026-12-18','Chicken, mashed potatoes, sauce, green beans',NULL,NULL,NULL,NULL,NULL,'[]');
 INSERT INTO "meals" VALUES('2026-12-19','Cheeseburger Sliders',NULL,NULL,NULL,NULL,'cheeseburger-sliders','[]');
 INSERT INTO "meals" VALUES('2026-12-20','Dinner w McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
-INSERT INTO "meals" VALUES('2026-12-21','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
 INSERT INTO "meals" VALUES('2026-12-22','Salisbury steak meatballs',NULL,NULL,NULL,NULL,'salisbury-steak-meatballs','[]');
-INSERT INTO "meals" VALUES('2026-12-23','Crockpot chicken pot pie',NULL,NULL,NULL,NULL,'crockpot-chicken-pot-pie','[]');
 INSERT INTO "meals" VALUES('2026-12-24','Christmas Eve at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
 INSERT INTO "meals" VALUES('2026-12-25','Christmas dinner',NULL,NULL,NULL,NULL,NULL,'[]');
 INSERT INTO "meals" VALUES('2026-12-26','Spinach Bacon Orzo',NULL,NULL,NULL,NULL,'spinach-bacon-orzo','[]');
+INSERT INTO "meals" VALUES('2026-12-21','Crockpot chicken pot pie',NULL,NULL,NULL,NULL,'crockpot-chicken-pot-pie','[]');
+INSERT INTO "meals" VALUES('2026-12-23','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
