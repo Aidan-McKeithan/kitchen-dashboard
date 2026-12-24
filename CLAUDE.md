@@ -105,7 +105,18 @@ We must be able to add/check off to-dos and set meals from our phones on the hom
 - Deploy shared code to her: `git push origin main && git push git@github.com:Aidan-McKeithan/kitchen-dashboard-rachel.git main && ssh rachel@rachel-kitchen 'cd kitchen-dashboard && git pull -q && systemctl --user restart kitchen-dashboard && pkill -o -x chromium'`.
 - Phones: Rachel and her husband each use their OWN free Tailscale account + a share link for rachel-kitchen (no access to our devices). They MUST use the full name http://rachel-kitchen.<tailnet>.ts.net:8000 (shown on More > Phone address); the short name only resolves on the owner's account. Sharing gotcha: the invitee must open the share link in Safari and tap Accept (machine then shows "Shared out" in the admin console). Husband connected 2026-12-21.
 
-## Open items (as of 2026-12-18)
+## Mom's unit (Christmas gift; setup done 2026-12-24)
+- Pi 5 4GB, hostname moms-kitchen, user mom (passwordless sudo via /etc/sudoers.d/010_mom-nopasswd; SSH key-only with this Pi's key). Reach it as `mom@moms-kitchen` (Tailscale, key expiry disabled) or moms-kitchen.local.
+- Repo git@github.com:Aidan-McKeithan/kitchen-dashboard-mom.git (her Pi has its own deploy key with write access). Commit identity: Mom Kitchen / mom@moms-kitchen.local.
+- Raleigh NC weather. Same monitor/touchscreen model as Rachel's (screen goes in the HDMI port next to power = HDMI-A-1). Set up headless with deploy/install.sh. Starts empty: only the Holidays calendar, no recipes.
+- Still to do at her house: her Wi-Fi, her calendars (iCal links + optional Google connect), her own Tailscale account + share link, full name http://moms-kitchen.<tailnet>.ts.net:8000.
+- Fresh-Pi gotchas learned: Imager's key-only SSH means only this Pi can log in (reach it from another computer via `ssh -t ahmckeit@machouse.local ssh -t <user>@<host>.local`); Imager may leave sudo asking for a password, so add a NOPASSWD sudoers file first.
+
+## Deploying after the gifts
+- Each household is separate now. ASK which household(s) a change is for before pushing to Rachel's or Mom's repo/Pi.
+
+## Open items (as of 2026-12-24)
+- Christmas at Mom's: her Wi-Fi, calendars, Tailscale share link + home-screen app.
 - Christmas at Rachel's: connect her Google account (Apps Script, on her laptop); add husband's calendar (+ Chi O if wanted) to her .env; share link + home-screen app (full ts.net address) for Rachel; confirm it's on her Wi-Fi.
 - Before Christmas: install Tailscale on Aidan's Mac and test SSH + `claude --continue`.
 - Connect Kaitlyn's Google account (Apps Script) on our Pi; test Add event end to end.
