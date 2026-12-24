@@ -119,7 +119,7 @@ We must be able to add/check off to-dos and set meals from our phones on the hom
 ## Open items (as of 2026-12-24)
 - Christmas at Mom's: her Wi-Fi, calendars, Tailscale share link + home-screen app.
 - Christmas at Rachel's: connect her Google account (Apps Script, on her laptop); add husband's calendar (+ Chi O if wanted) to her .env; share link + home-screen app (full ts.net address) for Rachel; confirm it's on her Wi-Fi.
-- Before Christmas: install Tailscale on Aidan's Mac and test SSH + `claude --continue`.
+- DONE 2026-12-24: Aidan's Mac (aidans-macbook-air) on Tailscale; SSH + `claude --continue` tested over hotspot.
 - Connect Kaitlyn's Google account (Apps Script) on our Pi; test Add event end to end.
 - Anthropic API: one account, $5 prepaid, auto-reload OFF, one key per Pi ("machouse", "rachel-kitchen"), added with `read -s`. Then test one photo.
 - Family photos for slideshow + app icon on both dashboards; re-add home-screen icons after.
