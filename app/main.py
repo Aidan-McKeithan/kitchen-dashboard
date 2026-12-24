@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator  # noqa: E402
 
 from fastapi import File, UploadFile  # noqa: E402
 
-from . import calendars, db, gallery, gcal, photos, recipe_reader, recipes, weather  # noqa: E402
+from . import calendars, db, gallery, gcal, photos, recipe_reader, recipes, weather, wifi  # noqa: E402
 
 
 @asynccontextmanager
@@ -604,3 +604,43 @@ def google_disconnect(email: str):
     gcal.disconnect(email)
     db.rev += 1
     return {"ok": True}
+
+
+# ---------- Wi-Fi setup (wall screen only) ----------
+def _local_only(request: Request):
+    """Only the Pi's own screen may change its Wi-Fi, not phones on the network."""
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(403, "Wi-Fi can only be changed on the dashboard screen")
+
+
+class WifiIn(BaseModel):
+    ssid: str = Field(min_length=1, max_length=64)
+    password: str = Field("", max_length=128)
+
+
+@app.get("/api/wifi")
+def wifi_status(request: Request):
+    _local_only(request)
+    return wifi.status()
+
+
+@app.get("/api/wifi/networks")
+def wifi_networks(request: Request):
+    _local_only(request)
+    if not wifi.available():
+        raise HTTPException(404, "Wi-Fi setup isn't available on this dashboard")
+    try:
+        return wifi.scan()
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/api/wifi/connect")
+def wifi_connect(body: WifiIn, request: Request):
+    _local_only(request)
+    if not wifi.available():
+        raise HTTPException(404, "Wi-Fi setup isn't available on this dashboard")
+    try:
+        return wifi.connect(body.ssid, body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))

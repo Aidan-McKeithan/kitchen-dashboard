@@ -315,6 +315,89 @@ async function googleConnect() {
     <div class="actions"><button class="btn" data-action="close">Cancel</button></div>`);
 }
 
+// ---------- Wi-Fi setup (wall screen only) ----------
+// When a dashboard arrives in a new house with no internet, the wall screen
+// offers this by itself: tap your network, type the password, done.
+function wifiCard() {
+  const w = state.wifi || {};
+  return `<section class="card">
+    <div class="card-h"><h2>Wi-Fi</h2></div>
+    <div style="margin-bottom:.8rem">${w.ssid ? `Connected to <b>${esc(w.ssid)}</b>` : "Not connected"}${w.ssid && !w.online ? " (no internet)" : ""}</div>
+    <button class="btn primary" data-action="wifi-open">Choose a network</button>
+  </section>`;
+}
+
+function wifiSetup(auto) {
+  state.wifiOpen = true;
+  openModal(`
+    <h3>${auto ? "No internet: connect to Wi-Fi" : "Connect to Wi-Fi"}</h3>
+    ${auto ? `<p class="muted">The dashboard can't reach the internet. Pick your home Wi-Fi below.</p>` : ""}
+    <div id="wifi-body"><p class="muted">Looking for networks…</p></div>
+    <div class="actions"><button class="btn" data-action="wifi-rescan">Refresh</button>
+      <button class="btn" data-action="close">${auto ? "Not now" : "Cancel"}</button></div>`);
+  wifiList();
+}
+
+async function wifiList() {
+  const box = $("#wifi-body");
+  if (!box) return;
+  box.innerHTML = `<p class="muted">Looking for networks…</p>`;
+  let nets;
+  try { nets = await api("/api/wifi/networks"); } catch (e) { box.innerHTML = `<p class="danger-text">${esc(e.message)}</p>`; return; }
+  if (!$("#wifi-body")) return;
+  box.innerHTML = nets.length ? `<div class="wifi-list">${nets.map((n) => `
+    <button class="wifi-net ${n.connected ? "on" : ""}" data-action="wifi-pick" data-ssid="${esc(n.ssid)}" data-secure="${n.secure ? 1 : 0}">
+      <span class="wifi-bars">${[25, 50, 75].map((t) => `<i class="${n.signal >= t ? "on" : ""}"></i>`).join("")}</span>
+      <b>${esc(n.ssid)}</b>${n.secure ? " 🔒" : ""}${n.connected ? `<small class="muted"> connected</small>` : ""}
+    </button>`).join("")}</div>` : `<p class="muted">No networks found. Tap Refresh.</p>`;
+}
+
+function wifiPick(ssid, secure) {
+  const box = $("#wifi-body");
+  box.innerHTML = `
+    <p>Network: <b>${esc(ssid)}</b></p>
+    <form data-form="wifi" data-ssid="${esc(ssid)}">
+      ${secure ? `<input name="password" type="text" placeholder="Wi-Fi password" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="muted" style="font-size:.85rem">Capital letters count. The password shows as you type so you can check it.</p>` : ""}
+      <div class="actions"><button type="button" class="btn" data-action="wifi-rescan">Back</button>
+        <button class="btn primary">Connect</button></div>
+      <p id="wifi-msg"></p>
+    </form>`;
+  const pw = box.querySelector("input");
+  if (pw) pw.focus();
+  if (!secure) box.querySelector("form").requestSubmit();
+}
+
+async function wifiConnect(f) {
+  const ssid = f.dataset.ssid, password = f.elements.password ? f.elements.password.value : "";
+  const msg = $("#wifi-msg"), btn = f.querySelector(".btn.primary");
+  msg.className = "muted"; msg.textContent = "Connecting… this can take up to 40 seconds.";
+  btn.disabled = true;
+  try {
+    state.wifi = await api("/api/wifi/connect", { method: "POST", body: { ssid, password } });
+    $("#wifi-body").innerHTML = `<p style="font-size:1.2rem">✅ Connected to <b>${esc(ssid)}</b>.</p>
+      <p class="muted">${state.wifi.online ? "The internet is working." : "Connected, but the internet isn't reachable yet. Give it a minute."}</p>`;
+    wifiOffline = 0;
+    setTimeout(() => { if (state.wifiOpen) closeModal(); render(); }, 5000);
+  } catch (e) {
+    msg.className = "danger-text"; msg.textContent = e.message;
+    btn.disabled = false;
+  }
+}
+
+// Check the connection every 30 s; after ~1 minute offline, offer the setup screen.
+let wifiOffline = 0, wifiSnoozeUntil = 0;
+async function checkWifi() {
+  try { state.wifi = await api("/api/wifi"); } catch { return; }
+  if (!state.wifi.available) return;
+  wifiOffline = state.wifi.online ? 0 : wifiOffline + 1;
+  if (wifiOffline >= 2 && $("#modal").hidden && Date.now() > wifiSnoozeUntil) {
+    stopSlideshow();
+    $("#night").hidden = true;
+    wifiSetup(true);
+  }
+}
+
 // ---------- full-screen weather (tap the Weather card) ----------
 // Like a phone weather app: now, the next 24 hours, and 10 days with a
 // low-to-high bar. Uses the forecast the Pi already downloads every 10 minutes.
@@ -987,13 +1070,15 @@ const MORE_ITEMS = [
   { id: "pantry", title: "Pantry staples", sub: "Left off the grocery list", ico: "meals", phoneOnly: true },
   { id: "calendars", title: "Calendars", sub: "Which calendars are connected", ico: "calendar" },
   { id: "phone", title: "Use it from your phone", sub: "The address to save", ico: "home" },
+  { id: "wifi", title: "Wi-Fi", sub: "Connect to a different network", ico: "home", kioskOnly: true },
 ];
+const moreHidden = (m) => (KIOSK && m.phoneOnly) || (m.kioskOnly && !(KIOSK && state.wifi?.available));
 
 function settingsView() {
-  const page = MORE_ITEMS.find((m) => m.id === state.morePage && !(KIOSK && m.phoneOnly));
+  const page = MORE_ITEMS.find((m) => m.id === state.morePage && !moreHidden(m));
   if (!page) {
     return `<div class="page-h"><h2>More</h2></div>
-    <section class="card more-menu">${MORE_ITEMS.filter((m) => !(KIOSK && m.phoneOnly)).map((m) => `
+    <section class="card more-menu">${MORE_ITEMS.filter((m) => !moreHidden(m)).map((m) => `
       <button class="more-item" data-action="more-open" data-page="${m.id}">
         <span class="more-ico">${icon(m.ico)}</span>
         <span class="more-txt"><b>${esc(m.title)}</b><small class="muted">${esc(m.sub)}</small></span>
@@ -1003,7 +1088,7 @@ function settingsView() {
   }
   const body = {
     whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard,
-    pantry: pantryCard, calendars: calendarsCard, phone: phoneCard,
+    pantry: pantryCard, calendars: calendarsCard, phone: phoneCard, wifi: wifiCard,
   }[page.id]();
   return `<div class="page-h"><button class="btn" data-action="more-back">${icon("left")} More</button></div>${body}`;
 }
@@ -1094,6 +1179,7 @@ function closeModal() {
   $("#modal").hidden = true; $("#modal").innerHTML = ""; $("#modal").classList.remove("full");
   document.documentElement.classList.remove("modal-full");
   state.weatherOpen = false;
+  if (state.wifiOpen) { state.wifiOpen = false; wifiSnoozeUntil = Date.now() + 10 * 60000; }   // "Not now": ask again in 10 min
   if (renderPending) render();
 }
 
@@ -1231,6 +1317,9 @@ document.addEventListener("click", (ev) => {
         act(async () => { await api(`/api/google/${encodeURIComponent(el.dataset.email)}`, { method: "DELETE" }); await loadEvents(); });
       }
       break;
+    case "wifi-open": wifiSetup(false); break;
+    case "wifi-rescan": wifiList(); break;
+    case "wifi-pick": wifiPick(el.dataset.ssid, el.dataset.secure === "1"); break;
     case "more-open": state.morePage = el.dataset.page; render(); window.scrollTo(0, 0); break;
     case "more-back": state.morePage = null; render(); window.scrollTo(0, 0); break;
     case "wb-color": wb.color = el.dataset.c; wb.erase = false; render(); break;
@@ -1280,6 +1369,8 @@ document.addEventListener("submit", (ev) => {
     });
   } else if (f.dataset.form === "event") {
     saveEvent(f);
+  } else if (f.dataset.form === "wifi") {
+    wifiConnect(f);
   } else if (f.dataset.form === "gconnect") {
     const url = f.elements.url.value.trim();
     if (!url) return;
@@ -1358,7 +1449,7 @@ if (KIOSK) {
   setInterval(() => {
     const cooking = state.tab === "meals" && state.recipeOpen;
     if (state.weatherOpen && Date.now() - lastTouch > 120000) closeModal();
-    else if (!$("#modal").hidden && Date.now() - lastTouch > 180000) closeModal();   // a popup left open on the wall
+    else if (!$("#modal").hidden && !state.wifiOpen && Date.now() - lastTouch > 180000) closeModal();   // a popup left open on the wall
     if (state.tab !== "home" && !cooking && Date.now() - lastTouch > 120000 && $("#modal").hidden) { state.tab = "home"; render(); }
   }, 10000);
   // Reload the page once a night (picks up code updates, clears any leaks).
@@ -1621,6 +1712,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   if (h === "grocery") groceryBuilder();
   if (h === "weather") weatherFull();
   setInterval(pollRev, 4000);
+  if (KIOSK) { setTimeout(checkWifi, 20000); setInterval(checkWifi, 30000); }
   setInterval(async () => { await loadWeather(); render(); }, 10 * 60 * 1000);
   setInterval(async () => { await Promise.all([loadEvents(), loadMonth()]); render(); }, 60 * 1000);
   // At midnight "today" changes — redraw everything.

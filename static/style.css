@@ -436,3 +436,13 @@ html.modal-full { overflow: hidden; }
 .steps .btn { display: inline-flex; }
 .danger-text { color: var(--danger); }
 .script-code { width: 100%; font-family: ui-monospace, monospace; font-size: 0.75rem; margin: 0.4rem 0; background: var(--panel); color: var(--text); }
+
+/* Wi-Fi setup (wall screen) */
+.wifi-list { display: flex; flex-direction: column; gap: .4rem; max-height: 50vh; overflow-y: auto; margin: .5rem 0; }
+.wifi-net { display: flex; align-items: center; gap: .8rem; text-align: left; padding: .9rem 1rem; border-radius: 12px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; font-size: 1.1rem; }
+.wifi-net.on { border-color: #4cc38a; }
+.wifi-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.wifi-bars i { width: 5px; background: rgba(255,255,255,.2); border-radius: 2px; }
+.wifi-bars i:nth-child(1) { height: 6px; } .wifi-bars i:nth-child(2) { height: 12px; } .wifi-bars i:nth-child(3) { height: 18px; }
+.wifi-bars i.on { background: #4cc38a; }
