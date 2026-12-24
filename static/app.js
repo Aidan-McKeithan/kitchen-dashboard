@@ -1711,6 +1711,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
   if (h === "pick" && arg) mealEditor(arg);
   if (h === "grocery") groceryBuilder();
   if (h === "weather") weatherFull();
+  if (h === "wifi" && KIOSK) { state.wifi = await api("/api/wifi").catch(() => ({})); if (state.wifi.available) wifiSetup(false); }
   setInterval(pollRev, 4000);
   if (KIOSK) { setTimeout(checkWifi, 20000); setInterval(checkWifi, 30000); }
   setInterval(async () => { await loadWeather(); render(); }, 10 * 60 * 1000);
