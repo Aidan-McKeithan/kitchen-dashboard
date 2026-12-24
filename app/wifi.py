@@ -68,8 +68,10 @@ def scan():
         if len(f) < 4 or not f[0]:
             continue
         ssid, sig, sec, used = f[0], int(f[1] or 0), f[2], f[3] == "*"
-        if ssid not in best or sig > best[ssid]["signal"]:
-            best[ssid] = {"ssid": ssid, "signal": sig, "secure": bool(sec and sec != "--"), "connected": used}
+        n = best.setdefault(ssid, {"ssid": ssid, "signal": 0, "secure": False, "connected": False})
+        n["signal"] = max(n["signal"], sig)          # same network on 2.4 + 5 GHz: one row
+        n["secure"] = n["secure"] or bool(sec and sec != "--")
+        n["connected"] = n["connected"] or used
     return sorted(best.values(), key=lambda n: (-n["connected"], -n["signal"]))
 
 
