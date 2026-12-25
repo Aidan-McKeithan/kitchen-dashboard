@@ -393,8 +393,11 @@ def upload_recipe_photo(file: UploadFile = File(...)):
 
 
 @app.get("/api/recipe-photos")
-def list_recipe_photos():
-    return photos.list_photos()
+def list_recipe_photos(own: bool = False):
+    if own:   # what other dashboards fetch
+        return photos.list_photos()
+    _, me = sharing.households()
+    return [{**p, "owner": me, "mine": True} for p in photos.list_photos()] + sharing.shared_photos()
 
 
 @app.get("/recipe-photos/{name}", include_in_schema=False)

@@ -883,21 +883,26 @@ function renderMealModal() {
 
 // Recipe-book photos: upload from phones, browse thumbnails, tap to view/delete.
 function photosCard() {
-  const all = state.photos.slice().reverse(); // newest first
+  // Newest first (names start with the upload date); follows the house tab above.
+  const file = (p) => p.name.replace(/^@[a-z0-9]+\//, "");
+  const all = state.photos.filter((p) => state.recipeOwner === "All" || p.owner === state.recipeOwner)
+    .sort((a, b) => file(b).localeCompare(file(a)));
   const shown = state.showAllPhotos ? all : all.slice(0, 24);
+  const showOwner = sharingOn() && state.recipeOwner === "All";
+  const whose = sharingOn() && state.recipeOwner !== "All" ? `${esc(state.recipeOwner)}'s recipe book photos` : "Recipe book photos";
   return `<section class="card">
-    <div class="card-h"><h2>Recipe book photos</h2><span class="muted" style="font-size:.9rem">${all.length} uploaded</span></div>
+    <div class="card-h"><h2>${whose}</h2><span class="muted" style="font-size:.9rem">${all.length} uploaded</span></div>
     ${KIOSK ? "" : `
       <div class="muted" style="font-size:.9rem;margin-bottom:.7rem">${state.reader.enabled
         ? "Snap a recipe (or screenshot a website) and upload it. It's added to the recipe box by itself in about a minute. If a recipe has several pages, pick them all at once."
         : "Snap each recipe page (one recipe per photo, flat, good light) and upload them here. You can pick lots at once."}</div>
-      <label class="btn primary wide">${icon("plus")} Upload photos
+      <label class="btn primary wide">${icon("plus")} Upload photos${sharingOn() ? ` to ${esc(state.me)}'s` : ""}
         <input type="file" accept="image/*" multiple hidden data-upload></label>`}
     ${state.uploadMsg ? `<div class="upload-msg">${esc(state.uploadMsg)}</div>` : ""}
     ${readJobs()}
     ${all.length ? `<div class="thumbs">${shown.map((p) => `
       <button class="thumb" data-action="view-photo" data-name="${esc(p.name)}" aria-label="View photo">
-        <img src="/recipe-photos/${esc(p.name)}?thumb=1" loading="lazy" alt=""></button>`).join("")}</div>` : ""}
+        <img src="${esc(photoSrc(p.name, true))}" loading="lazy" alt="">${showOwner ? `<span class="thumb-owner">${esc(p.owner)}</span>` : ""}</button>`).join("")}</div>` : ""}
     ${all.length > 24 && !state.showAllPhotos ? `<button class="btn wide" style="margin-top:.6rem" data-action="all-photos">Show all ${all.length}</button>` : ""}
   </section>`;
 }

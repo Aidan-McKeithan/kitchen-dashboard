@@ -96,6 +96,18 @@ def shared_recipes() -> list[dict]:
     return out
 
 
+def shared_photos() -> list[dict]:
+    """Other houses' recipe-book photos, named "@rachel/<file>" (served via /shared-photos/)."""
+    cfg, mine = _config()
+    if not mine:
+        return []
+    out = []
+    for name, _, key in cfg:
+        if key != mine and key in _shared:
+            out += [{"name": f"@{key}/{p['name']}", "owner": name, "mine": False} for p in _shared[key].get("photos", [])]
+    return out
+
+
 def get(rid: str) -> dict | None:
     if SEP not in rid:
         return None
@@ -124,12 +136,15 @@ async def refresh(on_change=None):
                 r = await c.get(f"http://{host}:8000/api/recipes", params={"own": 1})
                 r.raise_for_status()
                 recs = r.json()["recipes"]
+                p = await c.get(f"http://{host}:8000/api/recipe-photos", params={"own": 1})
+                p.raise_for_status()
+                pics = [{"name": x["name"]} for x in p.json()]
             except Exception as e:
                 print(f"recipe sharing: {name} ({host}) unreachable: {e!r}", flush=True)
                 continue
             old = _shared.get(key, {})
-            if old.get("recipes") != recs:
-                _shared[key] = {"name": name, "recipes": recs}
+            if old.get("recipes") != recs or old.get("photos") != pics:
+                _shared[key] = {"name": name, "recipes": recs, "photos": pics}
                 changed = True
     for key in [k for k in _shared if k not in {k for _, _, k in peers()}]:
         del _shared[key]               # a house was removed from RECIPE_SHARE

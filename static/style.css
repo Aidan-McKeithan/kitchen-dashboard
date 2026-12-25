@@ -450,3 +450,6 @@ html.modal-full { overflow: hidden; }
 /* Recipes: one tab per family dashboard */
 .owner-tabs { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: .7rem; }
 .owner-tabs button { font-size: 1rem; padding: .55rem 1.1rem; }
+.thumb { position: relative; }
+.thumb-owner { position: absolute; left: 4px; bottom: 4px; font-size: .7rem; padding: .1rem .4rem; border-radius: .4rem;
+  background: rgba(0,0,0,.65); color: #fff; pointer-events: none; }
