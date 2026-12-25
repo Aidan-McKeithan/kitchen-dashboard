@@ -33,7 +33,7 @@ const state = {
   recipes: [], sections: [], pantry: [],              // recipe box (from /api/recipes)
   mealsMode: "plan",                                  // Meals tab: "plan" or "recipes"
   recipeOpen: null,                                   // id of the recipe being viewed
-  recipeQuery: "", recipeSection: "All",
+  recipeQuery: "", recipeSection: "All", recipeOwner: "All", households: [], me: null,
   mealDraft: null,                                    // meal picker state while its popup is open
   groceryDraft: null,                                 // grocery builder items while its popup is open
   weather: null,
@@ -167,7 +167,11 @@ async function loadPhotos() {
   try { [state.photos, state.reader] = await Promise.all([api("/api/recipe-photos"), api("/api/recipe-reads")]); } catch {}
 }
 async function loadRecipes() {
-  try { const d = await api("/api/recipes"); state.recipes = d.recipes; state.sections = d.sections; state.pantry = d.pantry; } catch {}
+  try {
+    const d = await api("/api/recipes");
+    state.recipes = d.recipes; state.sections = d.sections; state.pantry = d.pantry;
+    state.households = d.households || []; state.me = d.me || null;
+  } catch {}
 }
 async function loadSlides() {
   try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
@@ -513,6 +517,14 @@ function addForm(list, placeholder) {
 }
 
 const recipeById = (id) => state.recipes.find((r) => r.id === id);
+const sharingOn = () => state.households.length > 1;
+// Recipe photo URL; other houses' photos ("@rachel/IMG_1.jpg") come through our server.
+const photoSrc = (name, thumb) => {
+  const m = /^@([a-z0-9]+)\/(.+)$/.exec(name);
+  const base = m ? `/shared-photos/${m[1]}/${encodeURIComponent(m[2])}` : `/recipe-photos/${encodeURIComponent(name)}`;
+  return thumb ? `${base}?thumb=1` : base;
+};
+const ownerRecipes = () => state.recipeOwner === "All" ? state.recipes : state.recipes.filter((r) => r.owner === state.recipeOwner);
 const fmtMins = (m) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 function recipeMeta(r, withPage = true) {
   const parts = [];
@@ -705,26 +717,31 @@ function planView(seg) {
 
 function recipeResults() {
   const q = state.recipeQuery.trim().toLowerCase();
-  const list = state.recipes.filter((r) =>
+  const list = ownerRecipes().filter((r) =>
     (state.recipeSection === "All" || r.section === state.recipeSection) &&
     (!q || r.title.toLowerCase().includes(q) || r.ingredients.some((i) => i.item.toLowerCase().includes(q))));
-  if (!list.length) return `<div class="empty">${state.recipes.length ? "No recipes match" : "No recipes yet"}</div>`;
+  if (!list.length) return `<div class="empty">${ownerRecipes().length ? "No recipes match" : "No recipes yet"}</div>`;
+  const showOwner = sharingOn() && state.recipeOwner === "All";
   return list.map((r) => `
     <button class="recipe-row" data-action="open-recipe" data-id="${esc(r.id)}">
       <span class="rt">${esc(r.title)}${r.check?.length ? ' <i class="flag" title="Needs a quick check"></i>' : ""}</span>
-      <small>${esc([r.section, recipeMeta(r)].filter(Boolean).join(" · "))}</small>
+      <small>${esc([showOwner ? r.owner : "", r.section, recipeMeta(r)].filter(Boolean).join(" · "))}</small>
     </button>`).join("");
 }
 
 function recipeList(seg) {
-  const used = state.sections.filter((s) => state.recipes.some((r) => r.section === s));
+  const mineList = ownerRecipes();
+  const used = state.sections.filter((s) => mineList.some((r) => r.section === s));
+  const owners = sharingOn() ? `<div class="seg owner-tabs">${["All", ...state.households].map((h) =>
+    `<button class="${state.recipeOwner === h ? "on" : ""}" data-action="recipe-owner" data-owner="${esc(h)}">${esc(h)}</button>`).join("")}</div>` : "";
   const chips = ["All", ...used].map((s) =>
     `<button class="chip-btn ${state.recipeSection === s ? "on" : ""}" data-action="recipe-section" data-section="${esc(s)}">${esc(s)}</button>`).join("");
   return `<div class="page-h"><h2>Recipes</h2>${seg}</div>
+    ${owners}
     <input class="search" type="search" placeholder="Search recipes or ingredients…" data-recipe-search value="${esc(state.recipeQuery)}" autocomplete="off">
     <div class="chips">${chips}</div>
     <section class="card" id="recipe-results">${recipeResults()}</section>
-    ${KIOSK ? "" : `<button class="btn wide" data-action="new-recipe">${icon("plus")} Add a recipe</button>`}
+    ${KIOSK ? "" : `<button class="btn wide" data-action="new-recipe">${icon("plus")} Add a recipe${sharingOn() ? ` to ${esc(state.me)}'s` : ""}</button>`}
     ${photosCard()}`;
 }
 
@@ -734,11 +751,12 @@ function recipeDetail(r) {
   const pairs = (r.pairs_with || []).map(recipeById).filter(Boolean);
   return `<div class="page-h">
       <button class="btn" data-action="close-recipe">${icon("left")} Recipes</button>
-      ${KIOSK ? "" : `<button class="btn" data-action="edit-recipe" data-id="${esc(r.id)}">${icon("edit")} Edit</button>`}
+      ${KIOSK || r.mine === false ? "" : `<button class="btn" data-action="edit-recipe" data-id="${esc(r.id)}">${icon("edit")} Edit</button>`}
     </div>
     <section class="card recipe-card">
       <h2 class="recipe-title">${esc(r.title)}</h2>
       <div class="muted">${esc([r.section, recipeMeta(r)].filter(Boolean).join(" · "))}</div>
+      ${r.mine === false ? `<div class="muted" style="margin-top:.3rem">From <b>${esc(r.owner)}</b>'s recipes (only they can edit it)</div>` : ""}
       ${r.check?.length ? `<div class="check-box"><b>Please double-check:</b><ul>${r.check.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
         ${KIOSK ? "" : `<button class="btn" data-action="recipe-ok" data-id="${esc(r.id)}">${icon("check")} Looks right</button>`}</div>` : ""}
       <div class="recipe-cols">
@@ -834,7 +852,7 @@ function mealPickResults() {
   const q = state.mealDraft.q.trim().toLowerCase();
   const order = (r) => (r.section === "Dinner" ? 0 : r.section === "Soup" ? 1 : 2);
   const list = state.recipes.filter((r) => !q || r.title.toLowerCase().includes(q)).sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title));
-  return list.map((r) => `<button class="pick-item" data-action="meal-pick" data-id="${esc(r.id)}">${esc(r.title)}<small>${esc(r.section)}</small></button>`).join("")
+  return list.map((r) => `<button class="pick-item" data-action="meal-pick" data-id="${esc(r.id)}">${esc(r.title)}<small>${esc([r.mine === false ? r.owner : "", r.section].filter(Boolean).join(" · "))}</small></button>`).join("")
     || '<div class="empty">No recipes match</div>';
 }
 
@@ -929,10 +947,10 @@ async function uploadPhotos(files) {
 
 function photoViewer(name) {
   openModal(`
-    <img class="photo-full" src="/recipe-photos/${esc(name)}" alt="Recipe photo">
+    <img class="photo-full" src="${esc(photoSrc(name))}" alt="Recipe photo">
     <div class="actions">
-      ${KIOSK ? "" : `<button class="btn danger" data-action="delete-photo" data-name="${esc(name)}">${icon("trash")} Delete</button>`}
-      ${!KIOSK && state.reader.enabled ? `<button class="btn" data-action="read-photo" data-name="${esc(name)}">Make recipe from this</button>` : ""}
+      ${KIOSK || name.startsWith("@") ? "" : `<button class="btn danger" data-action="delete-photo" data-name="${esc(name)}">${icon("trash")} Delete</button>`}
+      ${!KIOSK && !name.startsWith("@") && state.reader.enabled ? `<button class="btn" data-action="read-photo" data-name="${esc(name)}">Make recipe from this</button>` : ""}
       <span class="spacer"></span>
       <button class="btn primary" data-action="close">Close</button>
     </div>`);
@@ -1250,6 +1268,7 @@ document.addEventListener("click", (ev) => {
     case "edit-meal": mealEditor(day); break;
     case "meals-mode": state.mealsMode = el.dataset.mode; state.recipeOpen = null; render(); window.scrollTo(0, 0); break;
     case "recipe-section": state.recipeSection = el.dataset.section; render(); break;
+    case "recipe-owner": state.recipeOwner = el.dataset.owner; state.recipeSection = "All"; render(); break;
     case "open-recipe": state.recipeOpen = el.dataset.id; render(); window.scrollTo(0, 0); break;
     case "show-recipe": state.tab = "meals"; state.mealsMode = "recipes"; state.recipeOpen = el.dataset.id; render(); window.scrollTo(0, 0); break;
     case "close-recipe": state.recipeOpen = null; render(); break;

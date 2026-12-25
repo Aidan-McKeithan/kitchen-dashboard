@@ -23,14 +23,23 @@ from pydantic import BaseModel, Field, field_validator  # noqa: E402
 
 from fastapi import File, UploadFile  # noqa: E402
 
-from . import calendars, db, gallery, gcal, photos, recipe_reader, recipes, weather, wifi  # noqa: E402
+from . import calendars, db, gallery, gcal, photos, recipe_reader, recipes, sharing, weather, wifi  # noqa: E402
+import asyncio  # noqa: E402
+import httpx  # noqa: E402
+from fastapi.responses import Response  # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(_app):
     db.init()
     recipes.load()
+    sharing.load()
+
+    def changed():
+        db.rev += 1
+    task = asyncio.create_task(sharing.loop(changed))
     yield
+    task.cancel()
 
 
 app = FastAPI(title="Kitchen Dashboard", lifespan=lifespan)
@@ -40,7 +49,7 @@ app = FastAPI(title="Kitchen Dashboard", lifespan=lifespan)
 async def no_cache(request: Request, call_next):
     # Make browsers always re-check files, so code updates show up on reload.
     resp = await call_next(request)
-    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers.setdefault("Cache-Control", "no-cache")   # unless a route chose its own
     return resp
 
 
@@ -260,9 +269,43 @@ def _recipe_fields(body: RecipeIn) -> dict:
 
 
 @app.get("/api/recipes")
-def list_recipes():
+def list_recipes(own: bool = False):
     data = recipes.all_data()
-    return {"sections": recipes.SECTIONS, "pantry": data["pantry"], "recipes": data["recipes"]}
+    if own:   # what other dashboards fetch: just this house's recipes
+        return {"recipes": data["recipes"]}
+    names, me = sharing.households()
+    mine = [{**r, "owner": me, "mine": True} for r in data["recipes"]]
+    return {"sections": recipes.SECTIONS, "pantry": data["pantry"], "recipes": mine + sharing.shared_recipes(),
+            "households": names, "me": me}
+
+
+def _only_mine(rid: str):
+    if sharing.is_shared_id(rid):
+        raise HTTPException(403, f"This is {sharing.owner_of(rid)}'s recipe. Only their dashboard can change it.")
+
+
+@app.post("/api/recipes/sync")
+async def sync_recipes():
+    """Fetch the other houses' recipes now instead of waiting for the 15-minute check."""
+    await sharing.refresh(lambda: None)
+    db.rev += 1
+    return {"ok": True}
+
+
+@app.get("/shared-photos/{key}/{name}", include_in_schema=False)
+async def shared_photo(key: str, name: str, thumb: bool = False):
+    """Another house's recipe photo, fetched from their dashboard."""
+    host = sharing.host_for(key)
+    if not host or "/" in name or ".." in name:
+        raise HTTPException(404)
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.get(f"http://{host}:8000/recipe-photos/{name}", params={"thumb": 1} if thumb else None)
+    except httpx.HTTPError:
+        raise HTTPException(504, "That house's dashboard is offline")
+    if r.status_code != 200:
+        raise HTTPException(404)
+    return Response(r.content, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 @app.post("/api/recipes")
@@ -274,6 +317,7 @@ def create_recipe(body: RecipeIn):
 
 @app.put("/api/recipes/{rid}")
 def update_recipe(rid: str, body: RecipeIn):
+    _only_mine(rid)
     if not recipes.get(rid):
         raise HTTPException(404)
     r = recipes.upsert(rid, {**_recipe_fields(body), "check": []})  # saving = reviewed
@@ -283,6 +327,7 @@ def update_recipe(rid: str, body: RecipeIn):
 
 @app.delete("/api/recipes/{rid}")
 def delete_recipe(rid: str):
+    _only_mine(rid)
     recipes.delete(rid)
     db.rev += 1
     return {"ok": True}
@@ -290,6 +335,7 @@ def delete_recipe(rid: str):
 
 @app.post("/api/recipes/{rid}/checked")
 def recipe_checked(rid: str):
+    _only_mine(rid)
     recipes.clear_check(rid)
     db.rev += 1
     return {"ok": True}

@@ -446,3 +446,7 @@ html.modal-full { overflow: hidden; }
 .wifi-bars i { width: 5px; background: rgba(255,255,255,.2); border-radius: 2px; }
 .wifi-bars i:nth-child(1) { height: 6px; } .wifi-bars i:nth-child(2) { height: 12px; } .wifi-bars i:nth-child(3) { height: 18px; }
 .wifi-bars i.on { background: #4cc38a; }
+
+/* Recipes: one tab per family dashboard */
+.owner-tabs { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: .7rem; }
+.owner-tabs button { font-size: 1rem; padding: .55rem 1.1rem; }

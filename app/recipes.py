@@ -12,6 +12,8 @@ which lets us add up the same ingredient across a week of meals.
 import json
 import re
 import threading
+
+from . import sharing
 from fractions import Fraction
 from pathlib import Path
 
@@ -48,6 +50,9 @@ def all_data() -> dict:
 
 
 def get(rid: str) -> dict | None:
+    """One recipe: ours, or another house's shared one (ids like "rachel~...")."""
+    if sharing.is_shared_id(rid):
+        return sharing.get(rid)
     return next((r for r in _data["recipes"] if r["id"] == rid), None)
 
 
