@@ -301,12 +301,15 @@ async function googleConnect() {
         (signed in as the account you're connecting).</li>
       <li>Delete what's in the editor and paste this:
         <textarea id="script-code" class="script-code" readonly rows="5">${esc(sc.code)}</textarea>
-        <button class="btn" data-action="copy-script">Copy script</button></li>
+        <button class="btn" data-action="copy-script">Copy script</button> Then press <b>Cmd+S</b> (Ctrl+S) to save.</li>
+      <li>Next to <b>▶ Run</b>, make sure <b>setup</b> is picked, then click <b>▶ Run</b> → <b>Review permissions</b> → pick the account →
+        <b>Advanced</b> → <b>Go to Untitled project (unsafe)</b> → <b>Allow</b>. The log should say "… calendars OK".
+        (No sign-in window? Allow pop-ups, or use Chrome.)</li>
       <li>Click <b>Deploy</b> (top right) → <b>New deployment</b> → the gear ⚙ → <b>Web app</b>.<br>
-        Execute as: <b>Me</b> · Who has access: <b>Anyone</b> → <b>Deploy</b>.</li>
-      <li><b>Authorize access</b> → pick the account. Google warns the app isn't verified (it's your own script):
-        <b>Advanced</b> → <b>Go to Untitled project (unsafe)</b> → <b>Allow</b>.</li>
-      <li>Copy the <b>Web app URL</b> (ends in <code>/exec</code>) and paste it here:</li>
+        Execute as: <b>Me</b> · Who has access: <b>Anyone</b> (not "Anyone with Google account") → <b>Deploy</b>.</li>
+      <li>If it asks to <b>Authorize access</b>, do the same: account → <b>Advanced</b> → <b>Go to Untitled project (unsafe)</b> → <b>Allow</b>.</li>
+      <li>Copy the <b>Web app URL</b> (ends in <code>/exec</code>) and paste it here. Keep <b>this</b> window open the whole time:
+        each new one makes a new script.</li>
     </ol>
     <form class="add-row" data-form="gconnect" data-token="${esc(sc.token)}">
       <input name="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">

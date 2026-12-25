@@ -29,12 +29,16 @@ BASE = Path(__file__).resolve().parent.parent
 TOKENS = BASE / "secrets" / "google.json"
 EVENTS_TTL = 60          # seconds an events download is reused
 LIST_TTL = 1800          # how often to re-check which calendars each account can see
-SCRIPT_VERSION = 1
+SCRIPT_VERSION = 2
 
 # What people paste into script.google.com. TOKEN is filled in per connection.
 SCRIPT = r"""// Kitchen Dashboard calendar helper (v%(version)d). Lets your kitchen dashboard read
 // your Google calendars right away and add events. Runs only as you, in your account.
 const TOKEN = "%(token)s";
+
+// Run this once (pick "setup" next to the Run button, click Run) so Google asks
+// you to allow calendar access. The log should then say "... calendars OK".
+function setup() { Logger.log(CalendarApp.getAllCalendars().length + " calendars OK"); }
 
 function doGet(e) { return handle_(e.parameter); }
 function doPost(e) { return handle_(JSON.parse(e.postData.contents)); }
