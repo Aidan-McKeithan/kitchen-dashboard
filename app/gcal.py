@@ -158,10 +158,12 @@ async def connect(url: str, token: str) -> str:
         raise ValueError("That isn't a web app link. It should start with https://script.google.com/ and end with /exec.")
     acct = {"url": url, "token": token}
     try:
-        async with httpx.AsyncClient(timeout=30) as c:
+        async with httpx.AsyncClient(timeout=90) as c:   # a script's first run can be slow
             j = await _call(c, acct, action="calendars")
+    except httpx.TimeoutException:
+        raise ValueError("Google took too long to answer (its first run can be slow). Click Finish again.")
     except Exception as e:
-        raise ValueError(f"Couldn't reach the script: {e}. Check it's deployed with access \"Anyone\".")
+        raise ValueError(f"Couldn't reach the script: {e or type(e).__name__}. Check it's deployed with access \"Anyone\".")
     email = (j.get("email") or "google account").lower()
     d = _load()
     d["accounts"][email] = {**acct, "added": dt.date.today().isoformat()}
@@ -191,7 +193,7 @@ async def prepare() -> None:
         return
     _cal_map_at = time.time()   # set first so concurrent requests don't all re-check
     new: dict[str, dict] = {}
-    async with httpx.AsyncClient(timeout=30) as c:
+    async with httpx.AsyncClient(timeout=60) as c:
         for email, acct in accts.items():
             try:
                 j = await _call(c, acct, action="calendars")
