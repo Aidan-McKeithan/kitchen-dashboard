@@ -136,6 +136,12 @@ def new_script() -> dict:
     return {"token": token, "code": SCRIPT % {"token": token, "version": SCRIPT_VERSION}}
 
 
+def _client(timeout: float) -> httpx.AsyncClient:
+    # IPv4 only: some home internet (Rachel's) resets IPv6 connections to
+    # script.googleusercontent.com, where Apps Script sends its answers.
+    return httpx.AsyncClient(timeout=timeout, transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0"))
+
+
 async def _call(c: httpx.AsyncClient, acct: dict, **params) -> dict:
     # Apps Script answers through a redirect to googleusercontent.com.
     r = await c.post(acct["url"], json={"token": acct["token"], **params}, follow_redirects=True)
@@ -158,7 +164,7 @@ async def connect(url: str, token: str) -> str:
         raise ValueError("That isn't a web app link. It should start with https://script.google.com/ and end with /exec.")
     acct = {"url": url, "token": token}
     try:
-        async with httpx.AsyncClient(timeout=90) as c:   # a script's first run can be slow
+        async with _client(90) as c:   # a script's first run can be slow
             j = await _call(c, acct, action="calendars")
     except httpx.TimeoutException:
         raise ValueError("Google took too long to answer (its first run can be slow). Click Finish again.")
@@ -195,7 +201,7 @@ async def prepare() -> None:
         return
     _cal_map_at = time.time()   # set first so concurrent requests don't all re-check
     new: dict[str, dict] = {}
-    async with httpx.AsyncClient(timeout=60) as c:
+    async with _client(60) as c:
         for email, acct in accts.items():
             try:
                 j = await _call(c, acct, action="calendars")
@@ -239,7 +245,7 @@ async def events(cal_id: str, start: dt.datetime, end: dt.datetime, tz) -> list[
         if not hit or time.time() - hit[0] >= EVENTS_TTL:
             ids = [v["real_id"] for v in _cal_map.values() if v["account"] == email]
             acct = _load()["accounts"][email]
-            async with httpx.AsyncClient(timeout=30) as c:
+            async with _client(30) as c:
                 j = await _call(c, acct, action="events", ids=",".join(ids),
                                 start=start.isoformat(), end=end.isoformat())
             got = {k.lower(): [_convert(e, tz) for e in v] for k, v in j.get("events", {}).items()}
@@ -265,7 +271,7 @@ async def add_event(cal_id: str, title: str, date: dt.date, all_day: bool,
             e += dt.timedelta(days=1)   # e.g. 11 PM - 1 AM
         params.update(all_day=False, start=s.isoformat(), end=e.isoformat())
     try:
-        async with httpx.AsyncClient(timeout=30) as c:
+        async with _client(30) as c:
             await _call(c, _load()["accounts"][info["account"]], **params)
     except Exception as e:
         raise ValueError(f"Google wouldn't add it ({e}).")
