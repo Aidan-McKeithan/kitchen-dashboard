@@ -145,7 +145,7 @@ async def _call(c: httpx.AsyncClient, acct: dict, **params) -> dict:
     except ValueError:
         raise RuntimeError("the script didn't answer (is it deployed for \"Anyone\"?)")
     if "error" in j:
-        raise RuntimeError(j["error"])
+        raise RuntimeError(j["error"] or f"the script hit an error with no message: {r.text[:300]}")
     return j
 
 
@@ -163,7 +163,9 @@ async def connect(url: str, token: str) -> str:
     except httpx.TimeoutException:
         raise ValueError("Google took too long to answer (its first run can be slow). Click Finish again.")
     except Exception as e:
-        raise ValueError(f"Couldn't reach the script: {e or type(e).__name__}. Check it's deployed with access \"Anyone\".")
+        why = str(e) or f"{type(e).__name__} {e!r}"
+        print(f"gcal connect failed: {why}", flush=True)   # shows in journalctl
+        raise ValueError(f"Couldn't reach the script: {why}. Check it's deployed with access \"Anyone\".")
     email = (j.get("email") or "google account").lower()
     d = _load()
     d["accounts"][email] = {**acct, "added": dt.date.today().isoformat()}
