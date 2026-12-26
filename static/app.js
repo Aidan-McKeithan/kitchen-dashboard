@@ -972,6 +972,7 @@ function slideshowCard() {
     <div class="set-row"><span>On</span><button class="switch ${on ? "on" : ""}" data-action="slideshow-toggle" aria-label="Slideshow"></button></div>
     <div class="set-row"><span>Start after</span><select data-setting="slideshow_idle_min">${opt([2, 5, 10, 15, 30, 60], s.slideshow_idle_min, "min")}</select></div>
     <div class="set-row"><span>Each photo</span><select data-setting="slideshow_secs">${opt([5, 8, 15, 30, 60], s.slideshow_secs, "sec")}</select></div>
+    ${KIOSK && on && n ? `<button class="btn primary wide" style="margin-top:.5rem" data-action="slideshow-start">${icon("image")} Start slideshow now</button>` : ""}
     ${KIOSK ? "" : `<label class="btn primary wide" style="margin-top:.5rem">${icon("plus")} Add photos
       <input type="file" accept="image/*" multiple hidden data-slide-upload></label>`}
     ${state.slideMsg ? `<div class="upload-msg">${esc(state.slideMsg)}</div>` : ""}
@@ -1359,6 +1360,9 @@ document.addEventListener("click", (ev) => {
         act(async () => { wb.v = (await api("/api/whiteboard", { method: "DELETE" })).v; });
       }
       break;
+    case "slideshow-start":
+      startSlideshow();
+      break;
     case "slideshow-toggle":
       act(() => api("/api/settings", { method: "PUT", body: { slideshow_enabled: state.settings.slideshow_enabled === "1" ? "0" : "1" } }));
       break;
@@ -1700,14 +1704,18 @@ function stopSlideshow() {
   document.querySelectorAll("#slideshow .slide").forEach((l) => { l.classList.remove("on"); l.innerHTML = ""; });
 }
 
+function startSlideshow() {                               // idle timer, or the "Start now" button
+  if (show.on || !state.slides.length) return;
+  show.on = true; show.order = []; show.next = 0;
+  state.tab = "home"; state.recipeOpen = null; render(); // so a tap lands on Home
+  $("#slideshow").hidden = false;
+  document.documentElement.classList.add("slideshow-on");  // hides the page's scrollbar
+  tickSlideshow();                                        // first photo right away
+}
+
 function tickSlideshow() {                                // called every second
   if (!KIOSK) return;
-  if (!show.on && slideshowWanted()) {
-    show.on = true; show.order = []; show.next = 0;
-    state.tab = "home"; state.recipeOpen = null; render(); // so a tap lands on Home
-    $("#slideshow").hidden = false;
-    document.documentElement.classList.add("slideshow-on");  // hides the page's scrollbar
-  }
+  if (!show.on && slideshowWanted()) startSlideshow();
   if (!show.on) return;
   if (!$("#night").hidden || state.settings.slideshow_enabled !== "1" || !state.slides.length) { stopSlideshow(); return; }
   slideInfo();
