@@ -60,6 +60,7 @@ INSERT INTO "meals" VALUES('2026-12-25','Christmas dinner',NULL,NULL,NULL,NULL,N
 INSERT INTO "meals" VALUES('2026-12-26','Spinach Bacon Orzo',NULL,NULL,NULL,NULL,'spinach-bacon-orzo','[]');
 INSERT INTO "meals" VALUES('2026-12-21','Crockpot chicken pot pie',NULL,NULL,NULL,NULL,'crockpot-chicken-pot-pie','[]');
 INSERT INTO "meals" VALUES('2026-12-23','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
+INSERT INTO "meals" VALUES('2026-12-27','Chicken ACP',NULL,NULL,NULL,NULL,'chicken-acp','[]');
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -68,7 +69,7 @@ INSERT INTO "settings" VALUES('night_enabled','1');
 INSERT INTO "settings" VALUES('night_start','21:10');
 INSERT INTO "settings" VALUES('night_end','07:00');
 INSERT INTO "settings" VALUES('slideshow_enabled','1');
-INSERT INTO "settings" VALUES('slideshow_idle_min','10');
 INSERT INTO "settings" VALUES('slideshow_secs','5');
+INSERT INTO "settings" VALUES('slideshow_idle_min','2');
 CREATE INDEX items_list ON items(list);
 COMMIT;
