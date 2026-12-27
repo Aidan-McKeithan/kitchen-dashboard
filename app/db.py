@@ -61,6 +61,7 @@ DEFAULT_SETTINGS = {
     "slideshow_secs": "8",        # seconds per photo
     "theme": "dark",              # dark | light
     "home_layout": "classic",     # classic (cards) | calendar (big month + schedule + dinner)
+    "slideshow_weather": "0",     # 1 = today's weather under the slideshow clock
     "slideshow_collage": "0",     # 1 = put 2-3 tall photos side by side to fill the screen
     "notes_enabled": "0",         # 1 = Notes tab on the Lists page
 }

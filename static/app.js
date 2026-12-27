@@ -1055,6 +1055,7 @@ function slideshowCard() {
     <div class="set-row"><span>On</span><button class="switch ${on ? "on" : ""}" data-action="slideshow-toggle" aria-label="Slideshow"></button></div>
     <div class="set-row"><span>Start after</span><select data-setting="slideshow_idle_min">${opt([2, 5, 10, 15, 30, 60], s.slideshow_idle_min, "min")}</select></div>
     <div class="set-row"><span>Each photo</span><select data-setting="slideshow_secs">${opt([5, 8, 15, 30, 60], s.slideshow_secs, "sec")}</select></div>
+    <div class="set-row"><span>Show weather</span>${setSwitch("slideshow_weather")}</div>
     <div class="set-row"><span>Fill the screen<br><small class="muted">2–3 tall photos side by side</small></span>${setSwitch("slideshow_collage")}</div>
     ${KIOSK && on && n ? `<button class="btn primary wide" style="margin-top:.5rem" data-action="slideshow-start">${icon("image")} Start slideshow now</button>` : ""}
     ${KIOSK ? "" : `<label class="btn primary wide" style="margin-top:.5rem">${icon("plus")} Add photos
@@ -1854,6 +1855,11 @@ async function nextSlide() {
 function slideInfo() {
   const now = new Date();
   $("#slide-clock").textContent = fmtTime(now);
+  const w = state.weather, wEl = $("#slide-wx");
+  const wHtml = state.settings.slideshow_weather === "1" && w
+    ? `${wxIcon(wx(w.current.code, w.current.is_day).kind)} ${w.current.temp}° <span>· ${esc(wx(w.current.code, w.current.is_day).label)} · H ${w.daily[0].hi}° L ${w.daily[0].lo}°${w.daily[0].precip >= 20 ? ` · ${w.daily[0].precip}% rain` : ""}</span>`
+    : "";
+  if (wEl.dataset.v !== wHtml) { wEl.innerHTML = wHtml; wEl.dataset.v = wHtml; }   // only touch the DOM when it changes
   const soon = state.events.find((e) => !e.all_day && evEnd(e) > now && evStart(e) - now < 24 * 3600000);
   $("#slide-next").innerHTML = soon
     ? `<i style="background:${esc(soon.color)}"></i>${esc(soon.title)} · ${esc(dayLabel(evStart(soon)))} ${esc(fmtShortTime(evStart(soon)))}`

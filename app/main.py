@@ -575,7 +575,7 @@ def put_settings(values: dict[str, str]):
             raise HTTPException(400, "theme must be dark or light")
         if k == "home_layout" and v not in ("classic", "calendar"):
             raise HTTPException(400, "home_layout must be classic or calendar")
-        if k in ("night_enabled", "slideshow_enabled", "slideshow_collage", "notes_enabled") and v not in ("0", "1"):
+        if k in ("night_enabled", "slideshow_enabled", "slideshow_collage", "slideshow_weather", "notes_enabled") and v not in ("0", "1"):
             raise HTTPException(400, f"{k} must be 0 or 1")
         if k in ("slideshow_idle_min", "slideshow_secs") and not (v.isdigit() and 1 <= int(v) <= 240):
             raise HTTPException(400, f"{k} must be a number from 1 to 240")
