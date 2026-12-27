@@ -39,7 +39,7 @@ def _config():
             name, host = (s.strip() for s in part.split("=", 1))
             if name and host:
                 out.append((name, host.lower(), re.sub(r"[^a-z0-9]+", "", name.lower()) or host))
-    me = socket.gethostname().lower()
+    me = (os.environ.get("SHARE_HOST") or socket.gethostname()).lower()   # SHARE_HOST: preview copies pretend to be another house
     mine = next((k for _, h, k in out if h == me), None)
     return out, (mine if out else None)
 

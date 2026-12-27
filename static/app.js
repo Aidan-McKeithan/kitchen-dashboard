@@ -41,6 +41,7 @@ const state = {
   calendars: [],
   lists: { todo: [], grocery: [] },
   meals: {},
+  notes: [],                                          // Notes page (Lists tab, when turned on)
   settings: {},
   rev: null,
   nightWokenUntil: 0,
@@ -176,8 +177,9 @@ async function loadRecipes() {
 async function loadSlides() {
   try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
 }
+async function loadNotes() { try { state.notes = await api("/api/notes"); } catch {} }
 async function loadGoogle() { try { state.google = await api("/api/google"); } catch {} }
-async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard(), loadGoogle()]); }
+async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard(), loadGoogle(), loadNotes()]); }
 
 // Ask the server "has anything changed?" — cheap, so we can do it often.
 async function pollRev() {
@@ -230,7 +232,9 @@ function renderClock() {
     $("#greeting").innerHTML = `${greet}! ${wxIcon(kind, "wx greet-ico")}`;
     $("#greeting").dataset.v = greet + kind;
   }
-  $("#date").textContent = now.toLocaleDateString(LOCALE, { weekday: "long", month: "long", day: "numeric" });
+  $("#date").textContent = state.settings.home_layout === "calendar"
+    ? now.toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    : now.toLocaleDateString(LOCALE, { weekday: "long", month: "long", day: "numeric" });
   const t = fmtTime(now).split(" ");
   $("#time").textContent = t[0];
   $("#ampm").textContent = t[1] || "";
@@ -472,10 +476,11 @@ function weatherCard() {
   </section>`;
 }
 
-function scheduleCard() {
+function scheduleCard(day = new Date(), evs = eventsOnDay(day), max = 5) {
   const now = new Date();
-  const evs = eventsOnDay(now);
-  const rows = evs.slice(0, 5).map((e) => `
+  const isToday = isoDay(day) === isoDay(now);
+  const title = isToday ? "Today's Schedule" : day.toLocaleDateString(LOCALE, { weekday: "long", month: "short", day: "numeric" });
+  const rows = evs.slice(0, max).map((e) => `
     <div class="ev ${!e.all_day && evEnd(e) < now ? "past" : ""}">
       <div class="ev-bar" style="background:${esc(e.color)}"></div>
       <div class="ev-main">
@@ -483,11 +488,11 @@ function scheduleCard() {
         <div class="ev-sub">${esc(e.calendar)}</div>
       </div>
     </div>`).join("");
-  const more = evs.length > 5 ? `<div class="more">+${evs.length - 5} more</div>` : "";
+  const more = evs.length > max ? `<div class="more">+${evs.length - max} more</div>` : "";
   return `
-  <section class="card">
-    <div class="card-h"><h2>Today's Schedule</h2>${icon("calgrid", "blue")}</div>
-    ${rows || `<div class="empty">Nothing scheduled today</div>`}${more}
+  <section class="card schedule">
+    <div class="card-h"><h2>${esc(title)}</h2>${icon("calgrid", "blue")}</div>
+    ${rows || `<div class="empty">Nothing scheduled${isToday ? " today" : ""}</div>`}${more}
   </section>`;
 }
 
@@ -587,7 +592,49 @@ function upcomingCard() {
   </section>`;
 }
 
+// Small "Dinner Tonight" for the calendar home: tap it to open the recipe (or plan one).
+function dinnerMini() {
+  const day = isoDay(new Date()), m = state.meals[day];
+  const r = m?.recipe_id && recipeById(m.recipe_id);
+  const tap = r ? `data-action="show-recipe" data-id="${esc(r.id)}"`
+    : m && (m.recipe || m.url) ? `data-action="recipe" data-day="${day}"` : `data-action="edit-meal" data-day="${day}"`;
+  const sides = m ? sideNames(m) : [];
+  return `<section class="card dinner-mini tappable" ${tap}>
+    <div class="card-h"><h2>Dinner Tonight</h2></div>
+    <div class="dm-row"><span class="dm-ico">${icon("meals")}</span>
+      <div class="dm-txt"><b>${m ? esc(m.name) : "Plan dinner"}</b>${sides.length ? `<small>with ${esc(sides.join(", "))}</small>` : m ? "" : `<small class="muted">Nothing planned yet</small>`}</div></div>
+  </section>`;
+}
+
+// Calendar home (Look → Home screen → Big calendar): month grid + the picked
+// day's schedule + tonight's dinner. Weather lives in the header instead.
+function homeCalView() {
+  const m = state.calMonth, key = monthKey(m);
+  if (state.monthEvents.key !== key) loadMonth().then(() => { if (state.tab === "home") render(); });
+  const evList = state.monthEvents.key === key ? state.monthEvents.events : state.events;
+  const todayKey = isoDay(new Date());
+  const sel = state.calSelected || todayKey;
+  const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const weeks = Math.ceil((m.getDay() + days) / 7);         // 4-6 rows, only what this month needs
+  const selDate = new Date(sel + "T00:00");
+  const selEvs = sel === todayKey ? eventsOnDay(selDate) : eventsOnDay(selDate, evList);
+  const away = sel !== todayKey || monthKey(new Date()) !== key;
+  return `<div class="home-cal">
+    <section class="card month-card hc-month">
+      <div class="month-nav">
+        <button class="icon-btn" data-action="month-prev" aria-label="Previous month">${icon("left")}</button>
+        <h3>${esc(m.toLocaleDateString(LOCALE, { month: "long", year: "numeric" }))}</h3>
+        <button class="icon-btn" data-action="month-next" aria-label="Next month">${icon("right")}</button>
+        ${away ? `<button class="btn" data-action="month-today">Today</button>` : ""}
+      </div>
+      <div class="month">${monthCells(m, evList, sel, weeks * 7)}</div>
+    </section>
+    <div class="hc-side">${scheduleCard(selDate, selEvs, 7)}${dinnerMini()}</div>
+  </div>`;
+}
+
 function homeView() {
+  if (state.settings.home_layout === "calendar") return homeCalView();
   return `<div class="grid home">
     ${weatherCard()}${scheduleCard()}${todoCard()}${dinnerCard()}${upcomingCard()}
   </div>`;
@@ -623,18 +670,6 @@ function monthView() {
   const evList = state.monthEvents.key === key ? state.monthEvents.events : [];
   const todayKey = isoDay(new Date());
   const sel = state.calSelected || (monthKey(new Date()) === key ? todayKey : isoDay(m));
-  const start = gridStart(m);
-  let cells = "";
-  for (let i = 0; i < 42; i++) {
-    const d = addDays(start, i), k = isoDay(d), evs = eventsOnDay(d, evList);
-    const cls = [d.getMonth() !== m.getMonth() && "out", k === todayKey && "today", k === sel && "sel"].filter(Boolean).join(" ");
-    cells += `<button class="mday ${cls}" data-action="pick-day" data-day="${k}">
-      <span class="num">${d.getDate()}</span>
-      ${evs.slice(0, 3).map((e) => `<span class="chip ${e.all_day ? "allday" : ""}" style="--c:${esc(e.color)}"><i></i><span class="t">${esc(e.title)}</span></span>`).join("")}
-      ${evs.length > 3 ? `<span class="chip more-chip">+${evs.length - 3}</span>` : ""}
-    </button>`;
-  }
-  const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<div class="dow">${x}</div>`).join("");
   const selDate = new Date(sel + "T00:00");
   return `<div class="cal-split">
     <section class="card month-card">
@@ -645,9 +680,27 @@ function monthView() {
         <span class="spacer"></span>
         <button class="btn" data-action="month-today">Today</button>
       </div>
-      <div class="month">${dows}${cells}</div>
+      <div class="month">${monthCells(m, evList, sel)}</div>
     </section>
     ${dayCard(selDate, eventsOnDay(selDate, evList))}</div>`;
+}
+
+// Day-name row + one button per day (count = 42 for 6 weeks), with event chips.
+function monthCells(m, evList, sel, count = 42) {
+  const todayKey = isoDay(new Date());
+  const start = gridStart(m);
+  let cells = "";
+  for (let i = 0; i < count; i++) {
+    const d = addDays(start, i), k = isoDay(d), evs = eventsOnDay(d, evList);
+    const cls = [d.getMonth() !== m.getMonth() && "out", k === todayKey && "today", k === sel && "sel"].filter(Boolean).join(" ");
+    cells += `<button class="mday ${cls}" data-action="pick-day" data-day="${k}">
+      <span class="num">${d.getDate()}</span>
+      ${evs.slice(0, 3).map((e) => `<span class="chip ${e.all_day ? "allday" : ""}" style="--c:${esc(e.color)}"><i></i><span class="t">${esc(e.title)}</span></span>`).join("")}
+      ${evs.length > 3 ? `<span class="chip more-chip">+${evs.length - 3}</span>` : ""}
+    </button>`;
+  }
+  const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<div class="dow">${x}</div>`).join("");
+  return dows + cells;
 }
 
 function calendarView() {
@@ -666,6 +719,8 @@ function calendarView() {
 }
 
 function listsView() {
+  const notesOn = state.settings.notes_enabled === "1";
+  if (state.listTab === "notes" && !notesOn) state.listTab = "todo";
   const name = state.listTab;
   const items = state.lists[name] || [];
   const anyDone = items.some((i) => i.done);
@@ -674,8 +729,9 @@ function listsView() {
     <div class="seg">
       <button class="${name === "todo" ? "on" : ""}" data-action="list-tab" data-list="todo">To-do</button>
       <button class="${name === "grocery" ? "on" : ""}" data-action="list-tab" data-list="grocery">Groceries</button>
+      ${notesOn ? `<button class="${name === "notes" ? "on" : ""}" data-action="list-tab" data-list="notes">Notes</button>` : ""}
     </div></div>
-  <section class="card">
+  ${name === "notes" ? notesCard() : `<section class="card">
     ${addForm(name, name === "todo" ? "Add a to-do…" : "Add groceries…")}
     <div style="margin-top:.6rem">
       ${items.map((it) => `<div class="item-row">${checkRow(it)}
@@ -683,7 +739,34 @@ function listsView() {
       || `<div class="empty">Nothing here yet</div>`}
     </div>
     ${anyDone ? `<button class="btn danger wide" style="margin-top:.6rem" data-action="clear-done" data-list="${name}">${icon("trash")} Clear completed</button>` : ""}
+  </section>`}`;
+}
+
+// ---------- notes (Lists → Notes): free text, e.g. Christmas lists ----------
+function notesCard() {
+  const ago = (t) => new Date(t.replace(" ", "T")).toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+  return `<section class="card">
+    <button class="btn primary wide" data-action="note-new">${icon("plus")} New note</button>
+    ${state.notes.length ? `<div class="notes-grid">${state.notes.map((n) => `
+      <button class="note" data-action="note-open" data-id="${n.id}">
+        <b>${esc(n.title || "Untitled")}</b>
+        <span class="note-prev">${esc(n.body.slice(0, 300))}</span>
+        <small>${esc(ago(n.updated_at))}</small>
+      </button>`).join("")}</div>`
+    : `<div class="empty" style="margin-top:.6rem">No notes yet. Good for gift lists, ideas, phone numbers, anything that isn't a to-do.</div>`}
   </section>`;
+}
+
+function noteEditor(n) {
+  openModal(`<form data-form="note" data-id="${n ? n.id : ""}" class="note-form">
+    <input name="title" placeholder="Title (like Christmas list)" maxlength="200" autocomplete="off" value="${esc(n?.title || "")}">
+    <textarea name="body" rows="12" maxlength="20000" placeholder="Write anything…">${esc(n?.body || "")}</textarea>
+    <div class="actions">
+      ${n ? `<button type="button" class="btn danger" data-action="note-delete" data-id="${n.id}">${icon("trash")} Delete</button>` : ""}
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-action="close">Cancel</button>
+      <button class="btn primary">Save</button>
+    </div></form>`);
 }
 
 // Meals tab = Plan (dinner per day + grocery builder) | Recipes (her recipe box).
@@ -972,6 +1055,7 @@ function slideshowCard() {
     <div class="set-row"><span>On</span><button class="switch ${on ? "on" : ""}" data-action="slideshow-toggle" aria-label="Slideshow"></button></div>
     <div class="set-row"><span>Start after</span><select data-setting="slideshow_idle_min">${opt([2, 5, 10, 15, 30, 60], s.slideshow_idle_min, "min")}</select></div>
     <div class="set-row"><span>Each photo</span><select data-setting="slideshow_secs">${opt([5, 8, 15, 30, 60], s.slideshow_secs, "sec")}</select></div>
+    <div class="set-row"><span>Fill the screen<br><small class="muted">2–3 tall photos side by side</small></span>${setSwitch("slideshow_collage")}</div>
     ${KIOSK && on && n ? `<button class="btn primary wide" style="margin-top:.5rem" data-action="slideshow-start">${icon("image")} Start slideshow now</button>` : ""}
     ${KIOSK ? "" : `<label class="btn primary wide" style="margin-top:.5rem">${icon("plus")} Add photos
       <input type="file" accept="image/*" multiple hidden data-slide-upload></label>`}
@@ -1093,6 +1177,7 @@ const MORE_ITEMS = [
   { id: "whiteboard", title: "Whiteboard", sub: "Draw or write notes", ico: "edit" },
   { id: "slideshow", title: "Slideshow", sub: "Photos when the screen is idle", ico: "image" },
   { id: "icon", title: "App icon", sub: "Picture on your phone's home screen", ico: "phone", phoneOnly: true },
+  { id: "look", title: "Look", sub: "Light or dark, home screen layout, notes", ico: "image" },
   { id: "night", title: "Night mode", sub: "Screen off overnight", ico: "moon" },
   { id: "pantry", title: "Pantry staples", sub: "Left off the grocery list", ico: "meals", phoneOnly: true },
   { id: "calendars", title: "Calendars", sub: "Which calendars are connected", ico: "calendar" },
@@ -1114,10 +1199,25 @@ function settingsView() {
     </section>`;
   }
   const body = {
-    whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard,
+    whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard, look: lookCard,
     pantry: pantryCard, calendars: calendarsCard, phone: phoneCard, wifi: wifiCard,
   }[page.id]();
   return `<div class="page-h"><button class="btn" data-action="more-back">${icon("left")} More</button></div>${body}`;
+}
+
+// A switch or segmented buttons that write one setting (data-action="set").
+const setSwitch = (key) => `<button class="switch ${state.settings[key] === "1" ? "on" : ""}" data-action="set" data-key="${key}" data-val="${state.settings[key] === "1" ? "0" : "1"}" aria-label="${key}"></button>`;
+const setSeg = (key, opts) => `<div class="seg">${opts.map(([v, l]) =>
+  `<button class="${state.settings[key] === v ? "on" : ""}" data-action="set" data-key="${key}" data-val="${v}">${l}</button>`).join("")}</div>`;
+
+function lookCard() {
+  return `<section class="card">
+    <div class="card-h"><h2>Look</h2></div>
+    <div class="muted" style="font-size:.9rem;margin-bottom:.4rem">Changes the wall screen and everyone's phones.</div>
+    <div class="set-row"><span>Colors</span>${setSeg("theme", [["dark", "Dark"], ["light", "Light"]])}</div>
+    <div class="set-row"><span>Home screen</span>${setSeg("home_layout", [["classic", "Cards"], ["calendar", "Big calendar"]])}</div>
+    <div class="set-row"><span>Notes page in Lists</span>${setSwitch("notes_enabled")}</div>
+  </section>`;
 }
 
 function nightCard() {
@@ -1181,8 +1281,24 @@ function phoneCard() {
 
 const VIEWS = { home: homeView, calendar: calendarView, lists: listsView, meals: mealsView, settings: settingsView };
 
+// Light/dark colors and the compact header (calendar home) follow the settings.
+function applyLook() {
+  const s = state.settings, light = s.theme === "light", cal = s.home_layout === "calendar";
+  document.documentElement.classList.toggle("theme-light", light);
+  $("header.top").classList.toggle("compact", cal);
+  $('meta[name="theme-color"]').content = light ? "#efebe4" : "#111827";
+  const el = $("#top-wx"), w = state.weather;
+  el.hidden = !(cal && w);
+  if (el.hidden) return;
+  const c = w.current;
+  el.innerHTML = `<span class="tw-now">${wxIcon(wx(c.code, c.is_day).kind, "wx tw-ico")}${c.temp}°</span>` +
+    w.daily.slice(1, 4).map((d) => `<span class="tw-day"><small>${esc(new Date(d.date + "T00:00").toLocaleDateString(LOCALE, { weekday: "short" }))}</small>
+      <b>${d.hi}°</b>${wxIcon(wx(d.code).kind)}</span>`).join("");
+}
+
 let renderPending = false;
 function render() {
+  applyLook();
   // Don't wipe out something the user is typing; render once they finish.
   const a = document.activeElement;
   if (a && $("#view").contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && a.value) {
@@ -1374,6 +1490,14 @@ document.addEventListener("click", (ev) => {
     case "icon-reset":
       if (confirm("Go back to the plain icon?")) act(() => api("/api/app-icon", { method: "DELETE" }));
       break;
+    case "set":
+      act(() => api("/api/settings", { method: "PUT", body: { [el.dataset.key]: el.dataset.val } }));
+      break;
+    case "note-new": noteEditor(null); break;
+    case "note-open": noteEditor(state.notes.find((n) => n.id == id)); break;
+    case "note-delete":
+      if (confirm("Delete this note?")) act(async () => { await api(`/api/notes/${id}`, { method: "DELETE" }); closeModal(); });
+      break;
     case "night-toggle":
       act(() => api("/api/settings", { method: "PUT", body: { night_enabled: state.settings.night_enabled === "1" ? "0" : "1" } }));
       break;
@@ -1398,6 +1522,11 @@ document.addEventListener("submit", (ev) => {
       const r = await api(id ? `/api/recipes/${id}` : "/api/recipes", { method: id ? "PUT" : "POST", body });
       state.recipeOpen = r.id; state.mealsMode = "recipes"; closeModal();
     });
+  } else if (f.dataset.form === "note") {
+    const body = { title: f.elements.title.value, body: f.elements.body.value };
+    const id = f.dataset.id;
+    if (!id && !body.title.trim() && !body.body.trim()) { closeModal(); return; }
+    act(async () => { await api(id ? `/api/notes/${id}` : "/api/notes", { method: id ? "PUT" : "POST", body }); closeModal(); });
   } else if (f.dataset.form === "event") {
     saveEvent(f);
   } else if (f.dataset.form === "wifi") {
@@ -1481,7 +1610,12 @@ if (KIOSK) {
     const cooking = state.tab === "meals" && state.recipeOpen;
     if (state.weatherOpen && Date.now() - lastTouch > 120000) closeModal();
     else if (!$("#modal").hidden && !state.wifiOpen && Date.now() - lastTouch > 180000) closeModal();   // a popup left open on the wall
-    if (state.tab !== "home" && !cooking && Date.now() - lastTouch > 120000 && $("#modal").hidden) { state.tab = "home"; render(); }
+    if (!cooking && Date.now() - lastTouch > 120000 && $("#modal").hidden) {
+      const n = new Date(), thisMonth = new Date(n.getFullYear(), n.getMonth(), 1);
+      if (state.tab !== "home" || state.calSelected || state.calMonth.getTime() !== thisMonth.getTime()) {
+        state.tab = "home"; state.calSelected = null; state.calMonth = thisMonth; render();
+      }
+    }
   }, 10000);
   // Reload the page once a night (picks up code updates, clears any leaks).
   setInterval(() => { const n = new Date(); if (n.getHours() === 3 && n.getMinutes() === 30) location.reload(); }, 60000);
@@ -1668,24 +1802,53 @@ function slideshowWanted() {
     && !(state.tab === "meals" && state.recipeOpen);     // don't cover a recipe someone is cooking from
 }
 
-function nextSlide() {
+function popSlide() {
   if (!show.order.length) {                               // reshuffle each time we run out
     show.order = state.slides.slice();
     for (let i = show.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [show.order[i], show.order[j]] = [show.order[j], show.order[i]]; }
   }
-  const name = show.order.pop();
-  if (!state.slides.includes(name)) return;               // deleted meanwhile; try again next tick
-  const img = new Image();
-  img.onload = () => {                                    // only fade once it's fully loaded
+  return show.order.pop();
+}
+const loadImg = (name) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `/slides/${name}`; });
+
+// One photo, or (with "Fill the screen" on) 2-3 tall photos side by side.
+// Only fades in once every photo is fully loaded.
+async function nextSlide() {
+  if (show.busy) return;
+  show.busy = true;
+  try {
+    const collage = state.settings.slideshow_collage === "1";
+    const first = popSlide();
+    if (!state.slides.includes(first)) return;            // deleted meanwhile; try again next tick
+    const img = await loadImg(first);
+    if (!img || !show.on) return;
+    const pics = [{ img, name: first, a: img.naturalWidth / img.naturalHeight }];
+    if (collage && pics[0].a < 1.1) {                     // tall or square: add more tall ones beside it
+      const screen = innerWidth / innerHeight;
+      let sum = pics[0].a, tries = 0;
+      while (pics.length < 3 && sum < screen * 0.8 && tries++ < 5) {
+        const n = popSlide();
+        if (!n || !state.slides.includes(n) || pics.some((p) => p.name === n)) continue;
+        const im = await loadImg(n);
+        if (!im) continue;
+        const a = im.naturalWidth / im.naturalHeight;
+        if (a >= 1.1) { show.order.unshift(n); continue; } // a wide one: save it for its own turn
+        pics.push({ img: im, name: n, a }); sum += a;
+      }
+    }
     if (!show.on) return;
     const layers = document.querySelectorAll("#slideshow .slide");
     show.layer ^= 1;
     const el = layers[show.layer];
-    el.innerHTML = `<div class="slide-bg" style="background-image:url('/slides/${name}?thumb=1')"></div><img src="${img.src}" alt="">`;
+    if (pics.length > 1)
+      el.innerHTML = `<div class="collage">${pics.map((p) => `<img src="${p.img.src}" style="--a:${p.a.toFixed(3)}" alt="">`).join("")}</div>`;
+    else if (collage && pics[0].a >= 1.1)                 // wide photo fills the whole screen
+      el.innerHTML = `<img class="cover" src="${img.src}" alt="">`;
+    else
+      el.innerHTML = `<div class="slide-bg" style="background-image:url('/slides/${first}?thumb=1')"></div><img src="${img.src}" alt="">`;
     el.classList.add("on");
     layers[show.layer ^ 1].classList.remove("on");
-  };
-  img.src = `/slides/${name}`;
+  } finally { show.busy = false; }
 }
 
 function slideInfo() {

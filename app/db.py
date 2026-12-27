@@ -39,6 +39,13 @@ CREATE TABLE IF NOT EXISTS meals (
     recipe   TEXT
 );
 
+CREATE TABLE IF NOT EXISTS notes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL DEFAULT '',
+    body       TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -52,6 +59,10 @@ DEFAULT_SETTINGS = {
     "slideshow_enabled": "1",
     "slideshow_idle_min": "10",   # minutes untouched before photos start (wall screen only)
     "slideshow_secs": "8",        # seconds per photo
+    "theme": "dark",              # dark | light
+    "home_layout": "classic",     # classic (cards) | calendar (big month + schedule + dinner)
+    "slideshow_collage": "0",     # 1 = put 2-3 tall photos side by side to fill the screen
+    "notes_enabled": "0",         # 1 = Notes tab on the Lists page
 }
 
 

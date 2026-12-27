@@ -523,6 +523,38 @@ def start_recipe_read(body: recipe_reader.ReadIn):
         raise HTTPException(400, str(e))
 
 
+# ---------- notes (free text, e.g. Christmas lists) ----------
+class NoteIn(BaseModel):
+    title: str = Field("", max_length=200)
+    body: str = Field("", max_length=20000)
+
+
+@app.get("/api/notes")
+def get_notes():
+    return db.query("SELECT id, title, body, updated_at FROM notes ORDER BY updated_at DESC, id DESC")
+
+
+@app.post("/api/notes")
+def add_note(n: NoteIn):
+    cur = db.write("INSERT INTO notes(title, body) VALUES (?, ?)", (n.title.strip(), n.body.rstrip()))
+    return {"id": cur.lastrowid}
+
+
+@app.put("/api/notes/{nid}")
+def edit_note(nid: int, n: NoteIn):
+    cur = db.write("UPDATE notes SET title = ?, body = ?, updated_at = datetime('now','localtime') WHERE id = ?",
+                   (n.title.strip(), n.body.rstrip(), nid))
+    if not cur.rowcount:
+        raise HTTPException(404, "note not found")
+    return {"ok": True}
+
+
+@app.delete("/api/notes/{nid}")
+def delete_note(nid: int):
+    db.write("DELETE FROM notes WHERE id = ?", (nid,))
+    return {"ok": True}
+
+
 # ---------- settings ----------
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -539,7 +571,11 @@ def put_settings(values: dict[str, str]):
             raise HTTPException(400, f"unknown setting {k}")
         if k in ("night_start", "night_end") and not TIME_RE.match(v):
             raise HTTPException(400, f"{k} must be HH:MM")
-        if k in ("night_enabled", "slideshow_enabled") and v not in ("0", "1"):
+        if k == "theme" and v not in ("dark", "light"):
+            raise HTTPException(400, "theme must be dark or light")
+        if k == "home_layout" and v not in ("classic", "calendar"):
+            raise HTTPException(400, "home_layout must be classic or calendar")
+        if k in ("night_enabled", "slideshow_enabled", "slideshow_collage", "notes_enabled") and v not in ("0", "1"):
             raise HTTPException(400, f"{k} must be 0 or 1")
         if k in ("slideshow_idle_min", "slideshow_secs") and not (v.isdigit() and 1 <= int(v) <= 240):
             raise HTTPException(400, f"{k} must be a number from 1 to 240")
