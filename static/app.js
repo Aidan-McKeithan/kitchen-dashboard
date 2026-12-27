@@ -176,6 +176,19 @@ async function loadRecipes() {
 }
 async function loadSlides() {
   try { const d = await api("/api/slides"); state.slides = d.slides; state.icon = d.icon; state.iconV = d.icon_v; } catch {}
+  if (KIOSK) learnAspects();
+}
+// Learn each slideshow photo's shape from its small thumbnail, so "Fill the
+// screen" can pick tall partners for a tall photo without guessing.
+function learnAspects() {
+  for (const n of state.slides) {
+    if (show.aspect[n]) continue;
+    show.aspect[n] = -1;                                  // loading
+    const i = new Image();
+    i.onload = () => { show.aspect[n] = i.naturalWidth / i.naturalHeight; };
+    i.onerror = () => { delete show.aspect[n]; };
+    i.src = `/slides/${n}?thumb=1`;
+  }
 }
 async function loadNotes() { try { state.notes = await api("/api/notes"); } catch {} }
 async function loadGoogle() { try { state.google = await api("/api/google"); } catch {} }
@@ -1792,7 +1805,7 @@ if (KIOSK) {
 // ---------- slideshow (wall screen only) ----------
 // After N minutes with no touch, cross-fade through the household's photos
 // (shuffled). A tap anywhere goes back to Home. Night mode wins over it.
-const show = { on: false, order: [], layer: 0, next: 0 };
+const show = { on: false, order: [], layer: 0, next: 0, aspect: {} };   // aspect: photo name -> width/height
 
 function slideshowWanted() {
   const s = state.settings;
@@ -1824,17 +1837,24 @@ async function nextSlide() {
     const img = await loadImg(first);
     if (!img || !show.on) return;
     const pics = [{ img, name: first, a: img.naturalWidth / img.naturalHeight }];
-    if (collage && pics[0].a < 1.1) {                     // tall or square: add more tall ones beside it
-      const screen = innerWidth / innerHeight;
-      let sum = pics[0].a, tries = 0;
-      while (pics.length < 3 && sum < screen * 0.8 && tries++ < 5) {
-        const n = popSlide();
-        if (!n || !state.slides.includes(n) || pics.some((p) => p.name === n)) continue;
+    if (collage && pics[0].a < 1.1) {                     // tall or square: put more photos beside it
+      const screen = innerWidth / innerHeight, tried = new Set([first]);
+      let sum = pics[0].a;
+      // Next partner: a tall photo, upcoming ones first; if there's no tall one left,
+      // one wide photo (so a lone tall photo still fills the screen).
+      const pick = (tall) => [...show.order.slice().reverse(), ...state.slides]
+        .find((n) => !tried.has(n) && show.aspect[n] > 0 && (!tall || show.aspect[n] < 1.1));
+      while (pics.length < 3 && sum < screen * 0.8) {
+        const n = pick(true) || (pics.length === 1 ? pick(false) : null);
+        if (!n) break;
+        tried.add(n);
         const im = await loadImg(n);
         if (!im) continue;
+        const i = show.order.indexOf(n);
+        if (i >= 0) show.order.splice(i, 1);              // shown now, so not again this round
         const a = im.naturalWidth / im.naturalHeight;
-        if (a >= 1.1) { show.order.unshift(n); continue; } // a wide one: save it for its own turn
         pics.push({ img: im, name: n, a }); sum += a;
+        if (a >= 1.1) break;                              // a wide partner fills the rest
       }
     }
     if (!show.on) return;
