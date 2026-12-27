@@ -1816,11 +1816,14 @@ function slideshowWanted() {
     && !(state.tab === "meals" && state.recipeOpen);     // don't cover a recipe someone is cooking from
 }
 
+// show.order = the photos still waiting in this loop (shuffled). Every photo is
+// taken off it exactly once per loop, whether it's shown alone or beside others.
+function newLoop() {
+  show.order = state.slides.slice();
+  for (let i = show.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [show.order[i], show.order[j]] = [show.order[j], show.order[i]]; }
+}
 function popSlide() {
-  if (!show.order.length) {                               // reshuffle each time we run out
-    show.order = state.slides.slice();
-    for (let i = show.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [show.order[i], show.order[j]] = [show.order[j], show.order[i]]; }
-  }
+  if (!show.order.length) newLoop();
   return show.order.pop();
 }
 const loadImg = (name) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `/slides/${name}`; });
@@ -1840,11 +1843,13 @@ async function nextSlide() {
     if (collage && pics[0].a < 1.1) {                     // tall or square: put more photos beside it
       const screen = innerWidth / innerHeight, tried = new Set([first]);
       let sum = pics[0].a;
-      // Next partner: a tall photo, upcoming ones first; if there's no tall one left,
-      // one wide photo (so a lone tall photo still fills the screen).
-      const pick = (tall) => [...show.order.slice().reverse(), ...state.slides]
+      // Partners come only from photos still waiting in this loop (no repeats):
+      // a tall one if possible, else one wide one so a lone tall photo still fills
+      // the screen. Loop used up? Borrow from the start of the next loop.
+      const pick = (tall) => show.order.slice().reverse()
         .find((n) => !tried.has(n) && show.aspect[n] > 0 && (!tall || show.aspect[n] < 1.1));
       while (pics.length < 3 && sum < screen * 0.8) {
+        if (!show.order.length && pics.length === 1 && state.slides.length > 1) newLoop();
         const n = pick(true) || (pics.length === 1 ? pick(false) : null);
         if (!n) break;
         tried.add(n);
