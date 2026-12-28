@@ -457,7 +457,7 @@
   {
    "id": "chicken-salad",
    "title": "Chicken Salad",
-   "section": "Dinner",
+   "section": "Dip",
    "page": 6,
    "serves": "3-4",
    "prep_min": 30,
@@ -1065,6 +1065,13 @@
      "unit": "g",
      "item": "sourdough starter",
      "note": "fed (equal parts starter, bread flour, water ~4 hours earlier)",
+     "optional": false
+    },
+    {
+     "qty": "10",
+     "unit": "g",
+     "item": "salt",
+     "note": "",
      "optional": false
     }
    ],
@@ -2213,7 +2220,7 @@
    "photo": null,
    "check": [],
    "title": "Tomato soup",
-   "section": "Dinner",
+   "section": "Soup",
    "page": null,
    "serves": "4-6",
    "prep_min": 15,
@@ -2312,7 +2319,7 @@
    "photo": null,
    "check": [],
    "title": "Brunswick Stew",
-   "section": "Dinner",
+   "section": "Soup",
    "page": null,
    "serves": null,
    "prep_min": null,
@@ -2753,6 +2760,13 @@
      "item": "Supplements:",
      "note": "",
      "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Once a day* 7.5 ML salmon oil",
+     "note": "",
+     "optional": false
     }
    ],
    "steps": [
@@ -2944,6 +2958,558 @@
     "shred or chop chicken and add back to slow cooker"
    ],
    "notes": "Pair with rice"
+  },
+  {
+   "id": "big-mac-sauce",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Big Mac sauce",
+   "section": "Topping",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "eggless mayo",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tbsp",
+     "item": "ketchup",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tbsp",
+     "item": "yellow mustard",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1-1",
+     "unit": "",
+     "item": "1/2 tsp pickle juice",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "3-4",
+     "unit": "",
+     "item": "Chopped mini pickles",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Add first 4 ingredients to a bowl",
+    "Chop pickles and add to bowl"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "spaghetti",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Spaghetti",
+   "section": "Dinner",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1",
+     "unit": "lb",
+     "item": "ground beef",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "",
+     "item": "Diced onion",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "4",
+     "unit": "clove",
+     "item": "garlic",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "15",
+     "unit": "oz",
+     "item": "can crushed tomatoes",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "8",
+     "unit": "oz",
+     "item": "tomato sauce",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "14.5",
+     "unit": "oz",
+     "item": "diced tomatoes",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tbsp",
+     "item": "sugar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tsp",
+     "item": "dried basil",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/4",
+     "unit": "tsp",
+     "item": "pepper",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "",
+     "unit": "",
+     "item": "Spaghetti noodles",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Cook beef, onion, and garlic, drain",
+    "Add remaining ingredients, stir, and simmer for 20-30 minutes (don’t boil)",
+    "Boil noodles and serve"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "honey-mustard-egg-free",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Honey mustard - egg free",
+   "section": "Topping",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1/3",
+     "unit": "cup",
+     "item": "Dijon mustard",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/4",
+     "unit": "cup",
+     "item": "honey",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tbsp",
+     "item": "eggless mayo",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Mix all ingredients"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "ranch-egg-free",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Ranch - egg free",
+   "section": "Topping",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "egg free mayo",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "sour cream",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tsp",
+     "item": "onion powder",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tsp",
+     "item": "parsley",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "garlic powder",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "basil",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "dill",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "3/4",
+     "unit": "tsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "pepper",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/4",
+     "unit": "cup",
+     "item": "milk",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Mix all ingredients"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "granola",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Granola",
+   "section": "Breakfast",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "3",
+     "unit": "cup",
+     "item": "rolled oats",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "maple syrup",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/3",
+     "unit": "cup",
+     "item": "melted butter",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tsp",
+     "item": "vanilla extract",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tsp",
+     "item": "cinnamon",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Preheat oven to 300°",
+    "Mix all ingredients together in a bowl",
+    "Line a baking sheet with parchment paper",
+    "Bake for 30 minutes or until golden brown"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "sourdough-banana-bread",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Sourdough banana bread",
+   "section": "Dessert",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1 1/3",
+     "unit": "cup",
+     "item": "+ 1 tbsp AP flour",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "tsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tsp",
+     "item": "baking powder",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/3",
+     "unit": "cup",
+     "item": "sugar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tsp",
+     "item": "vanilla extract",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "6",
+     "unit": "tbsp",
+     "item": "melted butter",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "sourdough discard",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1 1/2",
+     "unit": "cup",
+     "item": "mashed ripe bananas",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/2",
+     "unit": "cup",
+     "item": "apple sauce",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1/3",
+     "unit": "cup",
+     "item": "+ 2 tbsp brown sugar",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Preheat oven to 425°",
+    "In a bowl, mix wet ingredients and in a separate bowl mix dry ingredients",
+    "Coat 9x5 loaf pan w butter or oil",
+    "Mix wet and dry ingredients, add to loaf pan",
+    "Reduce oven to 350°, bake for 55-65 minutes, cool for 10 minutes & transfer to wire rack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "pickled-jalape-os",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Pickled Jalapeños",
+   "section": "Topping",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1",
+     "unit": "lb",
+     "item": "sliced jalapeños",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "cup",
+     "item": "water",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "cup",
+     "item": "white vinegar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tbsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tsp",
+     "item": "sugar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "",
+     "item": "garlic clove",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Add jalapeños to a mason jar",
+    "Bring all other ingredients to a boil, then reduce to a simmer for 5 minutes",
+    "Add to the mason jar, if jalapeños aren’t covered add white vinegar",
+    "let cool then refrigerate"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "pickled-onions",
+   "pairs_with": [],
+   "photo": null,
+   "check": [],
+   "title": "Pickled Onions",
+   "section": "Topping",
+   "page": null,
+   "serves": null,
+   "prep_min": null,
+   "cook_min": null,
+   "ingredients": [
+    {
+     "qty": "1",
+     "unit": "",
+     "item": "red onion",
+     "note": "sliced",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "cup",
+     "item": "white distilled vinegar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "2",
+     "unit": "tsp",
+     "item": "sugar",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "tbsp",
+     "item": "salt",
+     "note": "",
+     "optional": false
+    },
+    {
+     "qty": "1",
+     "unit": "cup",
+     "item": "cold water",
+     "note": "",
+     "optional": false
+    }
+   ],
+   "steps": [
+    "Add onions and cold water to a mason jar",
+    "Add other ingredients to a pot and simmer until dissolved",
+    "Add to mason jar, add lid, shake",
+    "Let cool then refrigerate"
+   ],
+   "notes": ""
   }
  ]
 }

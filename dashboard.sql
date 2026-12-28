@@ -7,7 +7,6 @@ CREATE TABLE items (
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     done_at    TEXT
 );
-INSERT INTO "items" VALUES(17,'todo','Add sauce recipes to this app',0,'2026-11-18 09:18:08',NULL);
 INSERT INTO "items" VALUES(19,'todo','Feature to always update new recipes',0,'2026-11-19 21:34:05',NULL);
 INSERT INTO "items" VALUES(26,'todo','Buy unity ceremony and vow books',0,'2026-12-03 09:58:06',NULL);
 INSERT INTO "items" VALUES(29,'todo','Buy dress for Abby’s wedding',0,'2026-12-03 10:00:49',NULL);
@@ -60,7 +59,19 @@ INSERT INTO "meals" VALUES('2026-12-25','Christmas dinner',NULL,NULL,NULL,NULL,N
 INSERT INTO "meals" VALUES('2026-12-26','Spinach Bacon Orzo',NULL,NULL,NULL,NULL,'spinach-bacon-orzo','[]');
 INSERT INTO "meals" VALUES('2026-12-21','Crockpot chicken pot pie',NULL,NULL,NULL,NULL,'crockpot-chicken-pot-pie','[]');
 INSERT INTO "meals" VALUES('2026-12-23','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
-INSERT INTO "meals" VALUES('2026-12-27','Chicken ACP',NULL,NULL,NULL,NULL,'chicken-acp','[]');
+INSERT INTO "meals" VALUES('2026-12-28','Homemade Hamburger Helper',NULL,NULL,NULL,NULL,'homemade-hamburger-helper','[]');
+INSERT INTO "meals" VALUES('2027-01-01','New Year’s Dinner',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-30','Korean Beef',NULL,NULL,NULL,NULL,'korean-beef','[]');
+INSERT INTO "meals" VALUES('2026-12-29','Chicken & Gravy',NULL,NULL,NULL,NULL,'chicken-gravy','[]');
+INSERT INTO "meals" VALUES('2026-12-31','New Year’s Eve dinner - ordering pizza',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2027-01-02','Texas Roadhouse',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2027-01-03','Dinner at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+CREATE TABLE notes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL DEFAULT '',
+    body       TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -70,6 +81,12 @@ INSERT INTO "settings" VALUES('night_start','21:10');
 INSERT INTO "settings" VALUES('night_end','07:00');
 INSERT INTO "settings" VALUES('slideshow_enabled','1');
 INSERT INTO "settings" VALUES('slideshow_secs','5');
-INSERT INTO "settings" VALUES('slideshow_idle_min','2');
+INSERT INTO "settings" VALUES('slideshow_collage','1');
+INSERT INTO "settings" VALUES('slideshow_weather','1');
+INSERT INTO "settings" VALUES('notes_enabled','1');
+INSERT INTO "settings" VALUES('theme','light');
+INSERT INTO "settings" VALUES('home_layout','calendar');
+INSERT INTO "settings" VALUES('slideshow_idle_min','5');
 CREATE INDEX items_list ON items(list);
+DELETE FROM "sqlite_sequence";
 COMMIT;
