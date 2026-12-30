@@ -12,7 +12,8 @@
 #   4. sets up data/ (this household's data) + its nightly GitHub backup;
 #      if the GitHub repo already has a "data" branch, it's restored from there
 #   5. installs + starts the server and backup timer (systemd user units)
-#   6. lets them run without anyone logged in (linger)  (sudo)
+#   6. lets them run without anyone logged in (linger) + phone-like Wi-Fi
+#      reconnect and the Wi-Fi popup (deploy/wifi-setup.sh)  (sudo)
 #   7. kiosk: Chromium fullscreen at login, landscape screen, no screen blanking (sudo)
 set -euo pipefail
 
@@ -81,8 +82,9 @@ done
 systemctl --user daemon-reload
 systemctl --user enable --now kitchen-dashboard.service kitchen-backup.timer
 
-say "6/7 Run without a login session (linger)"
+say "6/7 Run without a login session (linger) + Wi-Fi reconnect"
 sudo loginctl enable-linger "$USER"
+"$DEPLOY/wifi-setup.sh"
 
 say "7/7 Kiosk screen"
 mkdir -p "$HOME/.config/labwc" "$HOME/.config/kanshi"

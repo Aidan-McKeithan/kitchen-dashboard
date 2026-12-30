@@ -102,6 +102,12 @@ def _psk(uuid):
     return out.rstrip("\n") if code == 0 else ""
 
 
+def _forever(ssid):
+    """Keep retrying this network forever if it drops (stock NetworkManager gives up after 4)."""
+    for u in _saved_for(ssid):
+        _run(["connection", "modify", u, "connection.autoconnect-retries", "0"], timeout=10)
+
+
 def reconnect():
     """Act like a phone: if Wi-Fi dropped, try the saved networks that are in range.
 
@@ -153,6 +159,8 @@ def _connect(ssid, password):
         if password:
             args += ["password", password]
         code, _, err = _run(args, timeout=50)
+    if not code:
+        _forever(ssid)
     if code:
         low = err.lower()
         if "secrets were required" in low or "802-1x" in low or "password" in low or "psk" in low:
