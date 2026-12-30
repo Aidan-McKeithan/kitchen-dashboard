@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS notes (
     updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+CREATE TABLE IF NOT EXISTS activity (       -- Training: BJJ / workout days, miles run
+    day    TEXT NOT NULL,                     -- YYYY-MM-DD
+    person TEXT NOT NULL,                     -- a name from the fitness_people setting
+    kind   TEXT NOT NULL,                     -- bjj | workout | run
+    amount REAL NOT NULL DEFAULT 1,           -- miles for run, 1 otherwise
+    PRIMARY KEY (day, person, kind)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -64,6 +72,8 @@ DEFAULT_SETTINGS = {
     "slideshow_weather": "0",     # 1 = today's weather under the slideshow clock
     "slideshow_collage": "0",     # 1 = put 2-3 tall photos side by side to fill the screen
     "notes_enabled": "0",         # 1 = Notes tab on the Lists page
+    "fitness_enabled": "0",       # 1 = Training: log BJJ/workouts/miles, marks on the calendar, weekly goals
+    "fitness_people": "[]",       # JSON: [{"name","color","bjj","workout","miles"}] weekly goals per person
 }
 
 

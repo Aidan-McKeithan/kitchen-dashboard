@@ -555,6 +555,50 @@ def delete_note(nid: int):
     return {"ok": True}
 
 
+# ---------- training (BJJ / workout days, miles) ----------
+class ActivityIn(BaseModel):
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    person: str = Field(min_length=1, max_length=20)
+    kind: str = Field(pattern=r"^(bjj|workout|run)$")
+    amount: float = Field(ge=0, le=100)     # 0 = remove; miles for run, 1 otherwise
+
+
+@app.get("/api/activity")
+def get_activity():
+    return db.query("SELECT day, person, kind, amount FROM activity "
+                    "WHERE day >= date('now','localtime','-400 days') ORDER BY day")
+
+
+@app.put("/api/activity")
+def put_activity(a: ActivityIn):
+    people = [p["name"] for p in json.loads(get_settings().get("fitness_people") or "[]")]
+    if a.person not in people:
+        raise HTTPException(400, "unknown person")
+    if a.amount <= 0:
+        db.write("DELETE FROM activity WHERE day = ? AND person = ? AND kind = ?", (a.day, a.person, a.kind))
+    else:
+        amt = round(a.amount, 2) if a.kind == "run" else 1
+        db.write("INSERT OR REPLACE INTO activity(day, person, kind, amount) VALUES (?, ?, ?, ?)",
+                 (a.day, a.person, a.kind, amt))
+    return {"ok": True}
+
+
+def _check_people(v: str) -> None:
+    try:
+        people = json.loads(v)
+        assert isinstance(people, list) and len(people) <= 6
+        names = set()
+        for p in people:
+            assert isinstance(p, dict) and set(p) <= {"name", "color", "bjj", "workout", "miles"}
+            assert isinstance(p.get("name"), str) and 1 <= len(p["name"].strip()) <= 20 and p["name"] not in names
+            names.add(p["name"])
+            assert re.fullmatch(r"#[0-9a-fA-F]{6}", p.get("color", ""))
+            assert all(isinstance(p.get(k, 0), int) and 0 <= p.get(k, 0) <= 14 for k in ("bjj", "workout"))
+            assert isinstance(p.get("miles", 0), (int, float)) and 0 <= p.get("miles", 0) <= 200
+    except Exception:
+        raise HTTPException(400, "fitness_people must be a list of {name, color #rrggbb, bjj, workout, miles}")
+
+
 # ---------- settings ----------
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -575,10 +619,19 @@ def put_settings(values: dict[str, str]):
             raise HTTPException(400, "theme must be dark or light")
         if k == "home_layout" and v not in ("classic", "calendar"):
             raise HTTPException(400, "home_layout must be classic or calendar")
-        if k in ("night_enabled", "slideshow_enabled", "slideshow_collage", "slideshow_weather", "notes_enabled") and v not in ("0", "1"):
+        if k in ("night_enabled", "slideshow_enabled", "slideshow_collage", "slideshow_weather", "notes_enabled", "fitness_enabled") and v not in ("0", "1"):
             raise HTTPException(400, f"{k} must be 0 or 1")
         if k in ("slideshow_idle_min", "slideshow_secs") and not (v.isdigit() and 1 <= int(v) <= 240):
             raise HTTPException(400, f"{k} must be a number from 1 to 240")
+        if k == "fitness_people":
+            _check_people(v)
+            # Same people, one renamed in the editor: move their logged days to the new name.
+            before = json.loads(get_settings().get("fitness_people") or "[]")
+            after = json.loads(v)
+            if len(before) == len(after):
+                for a, b in zip(before, after):
+                    if a["name"] != b["name"] and b["name"] not in {x["name"] for x in before}:
+                        db.write("UPDATE activity SET person = ? WHERE person = ?", (b["name"], a["name"]))
         db.write("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)", (k, v))
     return get_settings()
 

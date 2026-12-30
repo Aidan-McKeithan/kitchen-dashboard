@@ -565,3 +565,50 @@ html.theme-light {
 #slide-wx:empty { display: none; }
 #slide-wx span { font-weight: 400; font-size: 1.15rem; color: #e8eef7; }
 #slide-wx .wx { width: 2rem; height: 2rem; filter: drop-shadow(0 2px 6px #000); }
+
+/* ---------- Training (BJJ / workouts / miles) ---------- */
+.fx-row { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-top: auto; padding-top: 0.15rem; }
+.fx { display: inline-flex; align-items: center; gap: 0.1rem; font-size: 0.78rem; line-height: 1; padding: 0.12rem 0.22rem; border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--c) 26%, transparent); border: 1px solid color-mix(in srgb, var(--c) 65%, transparent); }
+.fx small { font-size: 0.64rem; font-weight: 700; }
+.home-cal .fx { font-size: 0.9rem; }
+.fx-people { display: flex; flex-direction: column; gap: 0.75rem; }
+.fx-name { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.2rem; }
+.fx-name b { font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+.fx-name b::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--c); }
+.fx-streak { font-size: 0.85rem; color: var(--muted); }
+.fx-bar { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: 0.5rem; font-size: 0.9rem; margin: 0.18rem 0; }
+.fx-i { text-align: center; }
+.fx-track { height: 0.6rem; background: var(--card-2); border-radius: 1rem; overflow: hidden; }
+.fx-track i { display: block; height: 100%; background: var(--c); border-radius: 1rem; transition: width 0.3s; }
+.fx-n { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 4.2rem; text-align: right; }
+.fx-bar.done .fx-n { color: var(--text); font-weight: 600; }
+.fx-bar.done .fx-n::after { content: " ✓"; }
+.fx-log-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; }
+.fx-log-h h3 { margin: 0; text-align: center; flex: 1; }
+.fx-log-h .icon-btn:disabled { opacity: 0.25; cursor: default; }
+.fx-log-p { border-top: 1px solid var(--line); padding: 0.8rem 0; }
+.fx-log-name { font-weight: 600; font-size: 1.1rem; margin-bottom: 0.55rem; color: var(--c); }
+.fx-log-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: stretch; }
+.fx-tog { flex: 1; min-width: 8rem; min-height: 3.4rem; border-radius: 0.9rem; border: 2px solid color-mix(in srgb, var(--c) 55%, transparent);
+  background: transparent; color: var(--text); font-size: 1.1rem; font-family: inherit; cursor: pointer; }
+.fx-tog.on { background: var(--c); border-color: var(--c); color: #fff; font-weight: 600; }
+.fx-miles { flex: 1.5; min-width: 13rem; display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem; border-radius: 0.9rem;
+  border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.fx-miles.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.fx-miles label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem; font-size: 1.1rem; }
+.fx-miles input { width: 4.4rem; text-align: center; font-size: 1.2rem; padding: 0.3rem; }
+.fx-step { width: 2.9rem; height: 2.9rem; border: 0; border-radius: 0.7rem; background: var(--card-2); color: var(--text); font-size: 1.5rem; cursor: pointer; }
+.fx-goal { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; padding: 0.65rem 0; border-top: 1px solid var(--line); }
+.fx-goal:first-child { border-top: 0; }
+.fx-goal input[name=name] { flex: 1; min-width: 8rem; }
+.fx-goal label { display: flex; align-items: center; gap: 0.3rem; }
+.fx-goal label input { width: 3.6rem; text-align: center; }
+.fx-goal input[type=color] { width: 2.4rem; height: 2.4rem; border: 0; padding: 0; background: none; cursor: pointer; }
+.fx .ico { width: 0.85rem; height: 0.85rem; color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.home-cal .fx .ico { width: 1rem; height: 1rem; }
+.fx-i { display: grid; place-items: center; }
+.fx-i .ico { width: 1.15rem; height: 1.15rem; color: var(--c); }
+.fx-streak .ico { width: 0.95rem; height: 0.95rem; color: #f08c00; vertical-align: -0.12rem; }
+.fx-tog .ico { width: 1.25rem; height: 1.25rem; vertical-align: -0.22rem; }
+.fx-miles label .ico, .fx-goal label .ico { width: 1.2rem; height: 1.2rem; }

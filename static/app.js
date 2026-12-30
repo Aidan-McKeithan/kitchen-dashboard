@@ -42,6 +42,7 @@ const state = {
   lists: { todo: [], grocery: [] },
   meals: {},
   notes: [],                                          // Notes page (Lists tab, when turned on)
+  activity: {},                                       // Training: "day|person|kind" -> 1 or miles
   settings: {},
   rev: null,
   nightWokenUntil: 0,
@@ -89,6 +90,10 @@ function toast(msg) {
 
 // ---------- icons (simple line icons, Lucide-style) ----------
 const ICONS = {
+  belt: '<path d="M2 9h20v4H2z"/><path d="M9.5 7.5h5v7h-5z"/><path d="m10.5 14.5-2 6.5"/><path d="m13.5 14.5 2 6.5"/>',
+  dumbbell: '<path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/>',
+  run: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
   calgrid: '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13h1M11.5 13h1M15.5 13h1M7.5 17h1M11.5 17h1M15.5 17h1"/>',
@@ -190,9 +195,12 @@ function learnAspects() {
     i.src = `/slides/${n}?thumb=1`;
   }
 }
+async function loadActivity() {
+  try { state.activity = Object.fromEntries((await api("/api/activity")).map((r) => [`${r.day}|${r.person}|${r.kind}`, r.amount])); } catch {}
+}
 async function loadNotes() { try { state.notes = await api("/api/notes"); } catch {} }
 async function loadGoogle() { try { state.google = await api("/api/google"); } catch {} }
-async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard(), loadGoogle(), loadNotes()]); }
+async function loadLocal() { await Promise.all([loadLists(), loadMeals(), loadSettings(), loadPhotos(), loadRecipes(), loadSlides(), loadWhiteboard(), loadGoogle(), loadNotes(), loadActivity()]); }
 
 // Ask the server "has anything changed?" — cheap, so we can do it often.
 async function pollRev() {
@@ -642,6 +650,127 @@ function dinnerMini() {
   </section>`;
 }
 
+// ---------- Training (More → Training): BJJ / workout days + miles, weekly goals ----------
+// Each day you log BJJ / workout / miles per person; the calendar fills with marks
+// ("don't break the chain") and Home shows progress bars toward weekly goals.
+// Weeks run Sunday-Saturday, the same as a row of the calendar. The streak
+// counts WEEKS with every goal met, so rest days never break anything.
+const FX = { bjj: { ico: "belt", label: "BJJ" }, workout: { ico: "dumbbell", label: "Workout" }, run: { ico: "run", label: "Run" } };
+// The Pi has no emoji font, so these are drawn icons (same on every device).
+const fxPeople = () => { try { return JSON.parse(state.settings.fitness_people || "[]"); } catch { return []; } };
+const fxOn = () => state.settings.fitness_enabled === "1" && fxPeople().length > 0;
+const fxGet = (day, person, kind) => state.activity[`${day}|${person}|${kind}`] || 0;
+const fmtMi = (n) => String(Math.round(n * 10) / 10);
+const fxSunday = (d = new Date()) => addDays(startOfDay(d), -d.getDay());
+
+function fxWeek(p, sunday) {
+  const t = { bjj: 0, workout: 0, run: 0 };
+  for (let i = 0; i < 7; i++) { const k = isoDay(addDays(sunday, i)); for (const kind in t) t[kind] += fxGet(k, p.name, kind); }
+  return t;
+}
+const fxMet = (p, t) => t.bjj >= (p.bjj || 0) && t.workout >= (p.workout || 0) && t.run >= (p.miles || 0) - 1e-9;
+function fxStreak(p) {                                   // weeks in a row with every goal met
+  let sun = fxSunday(), n = fxMet(p, fxWeek(p, sun)) ? 1 : 0;   // this week counts once it's done
+  for (let i = 0; i < 104; i++) { sun = addDays(sun, -7); if (fxMet(p, fxWeek(p, sun))) n++; else break; }
+  return n;
+}
+
+// Marks inside a calendar day cell.
+function fxMarks(k) {
+  if (!fxOn()) return "";
+  const out = [];
+  for (const p of fxPeople()) for (const kind of ["bjj", "workout", "run"]) {
+    const a = fxGet(k, p.name, kind);
+    if (a) out.push(`<span class="fx" style="--c:${esc(p.color)}" title="${esc(p.name)}: ${FX[kind].label}">${icon(FX[kind].ico)}${kind === "run" ? `<small>${fmtMi(a)}</small>` : ""}</span>`);
+  }
+  return out.length ? `<span class="fx-row">${out.join("")}</span>` : "";
+}
+
+// "This Week" card. `day` = the day the Log button fills in (the picked calendar day).
+function fitnessCard(day = new Date()) {
+  const k = isoDay(day), today = isoDay(new Date());
+  const lbl = k === today ? "Log today" : "Log " + day.toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric" });
+  const bar = (ico, have, goal, mi) => (!goal && !have) ? "" : `<div class="fx-bar ${goal && have >= goal - 1e-9 ? "done" : ""}">
+      <span class="fx-i">${ico}</span><span class="fx-track"><i style="width:${goal ? Math.min(100, have / goal * 100) : 100}%"></i></span>
+      <span class="fx-n">${mi ? fmtMi(have) : have}/${goal}${mi ? " mi" : ""}</span></div>`;
+  const rows = fxPeople().map((p) => {
+    const t = fxWeek(p, fxSunday()), st = fxStreak(p);
+    return `<div class="fx-person" style="--c:${esc(p.color)}">
+      <div class="fx-name"><b>${esc(p.name)}</b>${st ? `<span class="fx-streak">${icon("flame")} ${st} week${st > 1 ? "s" : ""}</span>` : ""}</div>
+      ${bar(icon("belt"), t.bjj, p.bjj || 0)}${bar(icon("dumbbell"), t.workout, p.workout || 0)}${bar(icon("run"), t.run, p.miles || 0, true)}</div>`;
+  }).join("");
+  return `<section class="card fitness">
+    <div class="card-h"><h2>This Week</h2><button class="btn" data-action="fx-log" data-day="${k}">${icon("plus")} ${esc(lbl)}</button></div>
+    <div class="fx-people">${rows}</div></section>`;
+}
+
+// Log popup for one day: big toggles + miles stepper per person. Saves on every tap.
+function fitnessLog(k) {
+  state.fxDay = k;
+  const d = new Date(k + "T00:00");
+  const people = fxPeople().map((p) => {
+    const mi = fxGet(k, p.name, "run"), n = esc(p.name);
+    return `<div class="fx-log-p" style="--c:${esc(p.color)}"><div class="fx-log-name">${n}</div>
+      <div class="fx-log-row">
+        ${["bjj", "workout"].map((kind) => { const on = fxGet(k, p.name, kind);
+          return `<button class="fx-tog ${on ? "on" : ""}" data-action="fx-tog" data-person="${n}" data-kind="${kind}">${icon(FX[kind].ico)} ${FX[kind].label}${on ? " ✓" : ""}</button>`; }).join("")}
+        <div class="fx-miles ${mi ? "on" : ""}">
+          <button class="fx-step" data-action="fx-mi" data-person="${n}" data-step="-0.5" aria-label="Less">−</button>
+          <label>${icon("run")} <input type="text" inputmode="decimal" data-fx-miles="${n}" value="${mi ? fmtMi(mi) : ""}" placeholder="0"> mi</label>
+          <button class="fx-step" data-action="fx-mi" data-person="${n}" data-step="0.5" aria-label="More">+</button>
+        </div>
+      </div></div>`;
+  }).join("");
+  const html = `<div class="fx-log-h">
+      <button class="icon-btn" data-action="fx-day" data-step="-1" aria-label="Day before">${icon("left")}</button>
+      <h3>${esc(d.toLocaleDateString(LOCALE, { weekday: "long", month: "short", day: "numeric" }))}</h3>
+      <button class="icon-btn" data-action="fx-day" data-step="1" aria-label="Next day" ${k >= isoDay(new Date()) ? "disabled" : ""}>${icon("right")}</button>
+    </div>${people}
+    <div class="actions"><button class="btn primary" data-action="close">Done</button></div>`;
+  if (state.fxOpen && !$("#modal").hidden) $("#modal .sheet").innerHTML = html; else openModal(html);
+  state.fxOpen = true;
+}
+function fxSet(person, kind, amount) {
+  const day = state.fxDay, key = `${day}|${person}|${kind}`;
+  amount = Math.max(0, Math.min(100, Math.round(amount * 100) / 100));
+  if (amount > 0) state.activity[key] = amount; else delete state.activity[key];
+  fitnessLog(day); render();                              // show it right away, then save
+  act(() => api("/api/activity", { method: "PUT", body: { day, person, kind, amount } }));
+}
+
+// More → Training: on/off + weekly goals per person.
+function trainingCard() {
+  const rows = fxPeople().map((p, i) => `<div class="fx-goal">
+      <input type="color" name="color" value="${esc(p.color)}" aria-label="Color">
+      <input type="text" name="name" value="${esc(p.name)}" maxlength="20" placeholder="Name">
+      <label title="BJJ days">${icon("belt")} <input type="text" inputmode="numeric" name="bjj" value="${p.bjj || 0}"></label>
+      <label title="Workouts">${icon("dumbbell")} <input type="text" inputmode="numeric" name="workout" value="${p.workout || 0}"></label>
+      <label title="Miles">${icon("run")} <input type="text" inputmode="decimal" name="miles" value="${p.miles || 0}"> mi</label>
+      <button type="button" class="icon-btn" data-action="fx-person-del" data-i="${i}" aria-label="Remove">${icon("x")}</button>
+    </div>`).join("");
+  return `<section class="card">
+    <div class="card-h"><h2>Training</h2></div>
+    <div class="muted" style="font-size:.9rem;margin-bottom:.4rem">Log BJJ, workouts and miles every day. Each one puts a mark on the calendar,
+      and Home shows this week's progress toward everyone's weekly goals (weeks run Sunday to Saturday). The flame counts weeks in a row with every goal met.</div>
+    <div class="set-row"><span>Enabled</span>${setSwitch("fitness_enabled")}</div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Weekly goals</h2></div>
+    <form data-form="fx-goals">${rows || `<div class="empty">Nobody yet</div>`}
+      <div class="actions-row"><button type="button" class="btn" data-action="fx-person-add">${icon("plus")} Person</button>
+        <button class="btn primary">Save goals</button></div>
+    </form>
+  </section>`;
+}
+function fxCollect(f) {
+  return [...f.querySelectorAll(".fx-goal")].map((r) => {
+    const v = (n) => r.querySelector(`[name=${n}]`).value.trim();
+    const int = (n) => Math.max(0, Math.min(14, parseInt(v(n), 10) || 0));
+    return { name: v("name"), color: v("color"), bjj: int("bjj"), workout: int("workout"), miles: Math.max(0, Math.min(200, parseFloat(v("miles")) || 0)) };
+  });
+}
+const fxSave = (people) => act(() => api("/api/settings", { method: "PUT", body: { fitness_people: JSON.stringify(people) } }));
+
 // Calendar home (Look → Home screen → Big calendar): month grid + the picked
 // day's schedule + tonight's dinner. Weather lives in the header instead.
 function homeCalView() {
@@ -665,14 +794,14 @@ function homeCalView() {
       </div>
       <div class="month">${monthCells(m, evList, sel, weeks * 7)}</div>
     </section>
-    <div class="hc-side">${scheduleCard(selDate, selEvs, 7)}${dinnerMini()}</div>
+    <div class="hc-side">${scheduleCard(selDate, selEvs, 7)}${fxOn() ? fitnessCard(selDate) : ""}${dinnerMini()}</div>
   </div>`;
 }
 
 function homeView() {
   if (state.settings.home_layout === "calendar") return homeCalView();
   return `<div class="grid home">
-    ${weatherCard()}${scheduleCard()}${todoCard()}${dinnerCard()}${upcomingCard()}
+    ${weatherCard()}${scheduleCard()}${todoCard()}${dinnerCard()}${fxOn() ? fitnessCard() : ""}${upcomingCard()}
   </div>`;
 }
 
@@ -733,6 +862,7 @@ function monthCells(m, evList, sel, count = 42) {
       <span class="num">${d.getDate()}</span>
       ${evs.slice(0, 3).map((e) => `<span class="chip ${e.all_day ? "allday" : ""}" style="--c:${esc(e.color)}"><i></i><span class="t">${esc(e.title)}</span></span>`).join("")}
       ${evs.length > 3 ? `<span class="chip more-chip">+${evs.length - 3}</span>` : ""}
+      ${fxMarks(k)}
     </button>`;
   }
   const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<div class="dow">${x}</div>`).join("");
@@ -1215,6 +1345,7 @@ const MORE_ITEMS = [
   { id: "slideshow", title: "Slideshow", sub: "Photos when the screen is idle", ico: "image" },
   { id: "icon", title: "App icon", sub: "Picture on your phone's home screen", ico: "phone", phoneOnly: true },
   { id: "look", title: "Look", sub: "Light or dark, home screen layout, notes", ico: "image" },
+  { id: "training", title: "Training", sub: "BJJ, workouts, miles: weekly goals", ico: "dumbbell" },
   { id: "night", title: "Night mode", sub: "Screen off overnight", ico: "moon" },
   { id: "pantry", title: "Pantry staples", sub: "Left off the grocery list", ico: "meals", phoneOnly: true },
   { id: "calendars", title: "Calendars", sub: "Which calendars are connected", ico: "calendar" },
@@ -1236,7 +1367,7 @@ function settingsView() {
     </section>`;
   }
   const body = {
-    whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard, look: lookCard,
+    whiteboard: whiteboardCard, slideshow: slideshowCard, icon: iconCard, night: nightCard, look: lookCard, training: trainingCard,
     pantry: pantryCard, calendars: calendarsCard, phone: phoneCard, wifi: wifiCard,
   }[page.id]();
   return `<div class="page-h"><button class="btn" data-action="more-back">${icon("left")} More</button></div>${body}`;
@@ -1359,6 +1490,7 @@ function closeModal() {
   $("#modal").hidden = true; $("#modal").innerHTML = ""; $("#modal").classList.remove("full");
   document.documentElement.classList.remove("modal-full");
   state.weatherOpen = false;
+  state.fxOpen = false;
   if (state.wifiOpen) { state.wifiOpen = false; wifiSnoozeUntil = Date.now() + 10 * 60000; }   // "Not now": ask again in 10 min
   if (renderPending) render();
 }
@@ -1530,6 +1662,21 @@ document.addEventListener("click", (ev) => {
     case "set":
       act(() => api("/api/settings", { method: "PUT", body: { [el.dataset.key]: el.dataset.val } }));
       break;
+    case "fx-log": fitnessLog(day); break;
+    case "fx-day": fitnessLog(isoDay(addDays(new Date(state.fxDay + "T00:00"), +el.dataset.step))); break;
+    case "fx-tog": fxSet(el.dataset.person, el.dataset.kind, fxGet(state.fxDay, el.dataset.person, el.dataset.kind) ? 0 : 1); break;
+    case "fx-mi": fxSet(el.dataset.person, "run", fxGet(state.fxDay, el.dataset.person, "run") + +el.dataset.step); break;
+    case "fx-person-add": {
+      const f = el.closest("form"), people = fxCollect(f), colors = ["#5b9cf5", "#f06595", "#51cf66", "#fcc419", "#9775fa", "#ff922b"];
+      people.push({ name: `Person ${people.length + 1}`, color: colors[people.length % colors.length], bjj: 3, workout: 3, miles: 3 });
+      fxSave(people);
+      break;
+    }
+    case "fx-person-del": {
+      const people = fxCollect(el.closest("form"));
+      if (confirm(`Remove ${people[+el.dataset.i].name} from Training? (Their logged days stay saved.)`)) { people.splice(+el.dataset.i, 1); fxSave(people); }
+      break;
+    }
     case "note-new": noteEditor(null); break;
     case "note-open": noteEditor(state.notes.find((n) => n.id == id)); break;
     case "note-delete":
@@ -1564,6 +1711,10 @@ document.addEventListener("submit", (ev) => {
     const id = f.dataset.id;
     if (!id && !body.title.trim() && !body.body.trim()) { closeModal(); return; }
     act(async () => { await api(id ? `/api/notes/${id}` : "/api/notes", { method: id ? "PUT" : "POST", body }); closeModal(); });
+  } else if (f.dataset.form === "fx-goals") {
+    const people = fxCollect(f);
+    if (people.some((p) => !p.name)) { toast("Every person needs a name"); return; }
+    fxSave(people).then(() => toast("Goals saved ✓"));
   } else if (f.dataset.form === "event") {
     saveEvent(f);
   } else if (f.dataset.form === "wifi") {
@@ -1588,6 +1739,10 @@ document.addEventListener("change", (ev) => {
   if (ev.target.matches("[data-upload]") && ev.target.files.length) { uploadPhotos(ev.target.files); return; }
   if (ev.target.matches("[data-slide-upload]") && ev.target.files.length) { uploadSlides(ev.target.files); return; }
   if (ev.target.matches("[data-icon-upload]") && ev.target.files.length) { iconCropper(ev.target.files[0]); ev.target.value = ""; return; }
+  if (ev.target.matches("[data-fx-miles]")) {
+    fxSet(ev.target.dataset.fxMiles, "run", parseFloat(ev.target.value) || 0);
+    return;
+  }
   if (ev.target.matches("[data-side]")) {
     const sides = state.mealDraft.sides, id = ev.target.dataset.side;
     ev.target.checked ? sides.add(id) : sides.delete(id);
