@@ -7,6 +7,7 @@ The routes in main.py only answer requests from the Pi itself (the kiosk).
 """
 
 import subprocess
+import threading
 
 NMCLI = ["sudo", "-n", "nmcli"]
 
@@ -75,27 +76,78 @@ def scan():
     return sorted(best.values(), key=lambda n: (-n["connected"], -n["signal"]))
 
 
-def _saved_for(ssid):
-    """Names of saved connections for this network (e.g. one typed in ahead of time)."""
-    _, out, _ = _run(["-t", "-f", "NAME,TYPE", "connection", "show"], timeout=10)
-    names = []
+_lock = threading.Lock()   # one connect/reconnect at a time
+
+
+def _saved():
+    """(uuid, ssid) of every saved Wi-Fi connection."""
+    _, out, _ = _run(["-t", "-f", "UUID,TYPE", "connection", "show"], timeout=10)
+    res = []
     for line in out.splitlines():
         f = _split(line)
         if len(f) >= 2 and f[1] == "802-11-wireless":
-            _, s, _ = _run(["-g", "802-11-wireless.ssid", "connection", "show", f[0]], timeout=10)
-            if s.strip() == ssid:
-                names.append(f[0])
-    return names
+            _, s, _ = _run(["--escape", "no", "-g", "802-11-wireless.ssid", "connection", "show", f[0]], timeout=10)
+            res.append((f[0], s.rstrip("\n")))
+    return res
+
+
+def _saved_for(ssid):
+    """Saved connections for this network (e.g. one typed in ahead of time)."""
+    return [u for u, s in _saved() if s == ssid]
+
+
+def _psk(uuid):
+    """The saved password (read as root), so a failed retype can put it back."""
+    code, out, _ = _run(["--escape", "no", "-s", "-g", "802-11-wireless-security.psk", "connection", "show", uuid], timeout=10)
+    return out.rstrip("\n") if code == 0 else ""
+
+
+def reconnect():
+    """Act like a phone: if Wi-Fi dropped, try the saved networks that are in range.
+
+    NetworkManager stops auto-connecting after a failed attempt (e.g. the router
+    was rebooting and rejected us), even once the network is fine again. The wall
+    screen calls this every minute or so while offline to nudge it.
+    Returns status() plus saved_in_range (False = nothing we know is nearby).
+    """
+    st = status()
+    if not st.get("available") or st.get("online") or st.get("ssid"):
+        return st                       # online, or on Wi-Fi but the internet itself is down
+    if not _lock.acquire(blocking=False):
+        return st                       # someone is connecting from the popup right now
+    try:
+        try:
+            signal = {n["ssid"]: n["signal"] for n in scan()}
+        except Exception:
+            return st
+        nearby = sorted([(u, s) for u, s in _saved() if s in signal], key=lambda us: -signal[us[1]])
+        for u, _ in nearby:
+            if _run(["--wait", "30", "connection", "up", u], timeout=40)[0] == 0:
+                break
+        st = status()
+        st["saved_in_range"] = bool(nearby)
+        return st
+    finally:
+        _lock.release()
 
 
 def connect(ssid, password):
+    with _lock:
+        return _connect(ssid, password)
+
+
+def _connect(ssid, password):
     saved = _saved_for(ssid)
     if saved:
-        # Fix the saved one (most likely a typo'd password) instead of adding a duplicate.
-        name = saved[0]
+        # Fix the saved one (most likely a typo'd password) instead of adding a duplicate,
+        # but put the old password back if the new one doesn't work.
+        uuid = saved[0]
+        old = _psk(uuid) if password else ""
         if password:
-            _run(["connection", "modify", name, "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", password])
-        code, _, err = _run(["--wait", "40", "connection", "up", name], timeout=50)
+            _run(["connection", "modify", uuid, "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", password])
+        code, _, err = _run(["--wait", "40", "connection", "up", uuid], timeout=50)
+        if code and old and old != password:
+            _run(["connection", "modify", uuid, "wifi-sec.psk", old])
     else:
         args = ["--wait", "40", "dev", "wifi", "connect", ssid, "ifname", "wlan0"]
         if password:

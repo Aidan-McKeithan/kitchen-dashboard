@@ -353,7 +353,8 @@ html.slideshow-on { overflow: hidden; }
   font-size: 1.35rem; font-family: inherit; cursor: pointer; }
 .kb-key:active { background: var(--line); }
 .kb-shift.on { background: var(--blue); color: #fff; }
-.kb-back, .kb-shift, .kb-hide { background: var(--card); }
+.kb-back, .kb-shift, .kb-hide, .kb-sym, .kb-abc { background: var(--card); }
+.kb-sym, .kb-abc { flex: 1.3; font-size: 1.1rem; }
 .kb-space { flex: 5; }
 .kb-enter { flex: 2; background: var(--blue); color: #fff; font-size: 1.1rem; font-weight: 600; }
 body.kb-open #view { padding-bottom: 22rem; }
@@ -485,7 +486,8 @@ html.theme-light {
 .theme-light svg.wx { filter: drop-shadow(0 0 1px rgba(0, 0, 0, .35)); }   /* the pale moon/clouds on white */
 .theme-light #kb { background: #d9d3c8; border-top-color: #cfc8bb; }
 .theme-light .kb-key { background: #fbfaf7; box-shadow: 0 1px 0 rgba(0,0,0,.15); }
-.theme-light .kb-back, .theme-light .kb-shift, .theme-light .kb-hide { background: #ebe6dc; }
+.theme-light .kb-back, .theme-light .kb-shift, .theme-light .kb-hide, .theme-light .kb-sym, .theme-light .kb-abc { background: #ebe6dc; }
+.theme-light .kb-enter, .theme-light .kb-shift.on { background: var(--blue); color: #fff; }
 .theme-light .wifi-net { background: var(--card-2); border-color: var(--line); }
 .theme-light .wifi-bars i { background: rgba(0,0,0,.15); }
 .theme-light #modal.full { background: linear-gradient(180deg, #dfe8ef 0%, #ebeef0 55%, #efebe4 100%); }

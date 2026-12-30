@@ -409,15 +409,38 @@ async function wifiConnect(f) {
   }
 }
 
-// Check the connection every 30 s; after ~1 minute offline, offer the setup screen.
-let wifiOffline = 0, wifiSnoozeUntil = 0;
+// Check the connection every 30 s. Offline = act like a phone: quietly ask the Pi
+// to rejoin the saved Wi-Fi about once a minute (forever). Only if that keeps
+// failing for ~4 minutes (or no saved network is nearby, e.g. a new house) offer
+// the password screen. Never pops up over night mode; it waits for morning.
+let wifiOffline = 0, wifiSnoozeUntil = 0, wifiRetries = 0, wifiRetrying = false;
 async function checkWifi() {
   try { state.wifi = await api("/api/wifi"); } catch { return; }
   if (!state.wifi.available) return;
-  wifiOffline = state.wifi.online ? 0 : wifiOffline + 1;
-  if (wifiOffline >= 2 && $("#modal").hidden && Date.now() > wifiSnoozeUntil) {
+  if (state.wifi.online) {
+    if (wifiOffline && state.wifiOpen && !$("#wifi-msg")?.textContent) {   // came back by itself while the popup was up
+      $("#wifi-body").innerHTML = `<p style="font-size:1.2rem">✅ Back online.</p>`;
+      setTimeout(() => { if (state.wifiOpen) closeModal(); }, 3000);
+    }
+    wifiOffline = wifiRetries = 0;
+    return;
+  }
+  wifiOffline++;
+  if (state.wifi.ssid) return;                         // on Wi-Fi, the internet itself is down: no password to fix
+  let nothingNearby = false;
+  if (wifiOffline % 2 === 0 && !wifiRetrying) {        // ~every minute
+    wifiRetrying = true;
+    try {
+      const r = await api("/api/wifi/retry", { method: "POST" });
+      state.wifi = r;
+      if (r.online || r.ssid) { wifiOffline = wifiRetries = 0; render(); return; }
+      wifiRetries++;
+      nothingNearby = r.saved_in_range === false;
+    } catch {} finally { wifiRetrying = false; }
+  }
+  const nightOn = !$("#night").hidden;
+  if ((wifiRetries >= 4 || nothingNearby) && $("#modal").hidden && !nightOn && Date.now() > wifiSnoozeUntil) {
     stopSlideshow();
-    $("#night").hidden = true;
     wifiSetup(true);
   }
 }
@@ -1730,9 +1753,16 @@ const KB_ROWS = [
   ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
   ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'"],
   ["shift", "z", "x", "c", "v", "b", "n", "m", "-", "back"],
-  ["hide", ",", "space", ".", "enter"],
+  ["hide", "sym", ",", "space", ".", "enter"],
 ];
-const kb = { el: null, target: null, shift: false, lastPointer: "mouse" };
+const KB_SYM = [   // every other key on a US keyboard (Wi-Fi passwords!)
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+  ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")"],
+  ["~", "`", "_", "=", "+", "[", "]", "{", "}", '"'],
+  ["\\", "|", ";", ":", "/", "?", "<", ">", "back"],
+  ["hide", "abc", ",", "space", ".", "enter"],
+];
+const kb = { el: null, target: null, shift: false, sym: false, lastPointer: "mouse" };
 const kbTypes = new Set(["text", "search", "url", "number", ""]);
 
 function kbBuild() {
@@ -1748,8 +1778,8 @@ function kbBuild() {
   });
 }
 function kbDraw() {
-  const label = { shift: "⇧", back: "⌫", hide: "⌄", space: " ", enter: "Enter" };
-  kb.el.innerHTML = KB_ROWS.map((row) => `<div class="kb-row">${row.map((k) => {
+  const label = { shift: "⇧", back: "⌫", hide: "⌄", space: " ", enter: "Enter", sym: "#+=", abc: "ABC" };
+  kb.el.innerHTML = (kb.sym ? KB_SYM : KB_ROWS).map((row) => `<div class="kb-row">${row.map((k) => {
     const txt = label[k] ?? (kb.shift ? k.toUpperCase() : k);
     return `<button class="kb-key kb-${k.length > 1 ? k : "ch"} ${k === "shift" && kb.shift ? "on" : ""}" data-k="${esc(k)}">${esc(txt)}</button>`;
   }).join("")}</div>`).join("");
@@ -1757,6 +1787,7 @@ function kbDraw() {
 function kbShow(input) {
   kb.target = input;
   kb.shift = !input.value;                                  // capitalize the first letter
+  kb.sym = false;
   kbDraw();
   kb.el.hidden = false;
   document.body.classList.add("kb-open");
@@ -1773,6 +1804,7 @@ function kbPress(k) {
   if (!t) return;
   if (k === "hide") { t.blur(); kbHide(); return; }
   if (k === "shift") { kb.shift = !kb.shift; kbDraw(); return; }
+  if (k === "sym" || k === "abc") { kb.sym = k === "sym"; kb.shift = false; kbDraw(); return; }
   if (k === "enter") {
     if (t.tagName === "TEXTAREA") k = "\n";
     else { const f = t.form; t.blur(); kbHide(); if (f) f.requestSubmit(); return; }

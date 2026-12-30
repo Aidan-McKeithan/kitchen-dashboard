@@ -720,6 +720,13 @@ def wifi_networks(request: Request):
         raise HTTPException(500, str(e))
 
 
+@app.post("/api/wifi/retry")
+def wifi_retry(request: Request):
+    """Wall screen, while offline: try the saved networks again (like a phone does)."""
+    _local_only(request)
+    return wifi.reconnect()
+
+
 @app.post("/api/wifi/connect")
 def wifi_connect(body: WifiIn, request: Request):
     _local_only(request)
