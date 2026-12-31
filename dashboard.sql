@@ -1,4 +1,21 @@
 BEGIN TRANSACTION;
+CREATE TABLE activity (       -- Training: BJJ / workout days, miles run
+    day    TEXT NOT NULL,                     -- YYYY-MM-DD
+    person TEXT NOT NULL,                     -- a name from the fitness_people setting
+    kind   TEXT NOT NULL,                     -- bjj | workout | run
+    amount REAL NOT NULL DEFAULT 1,           -- miles for run, 1 otherwise
+    PRIMARY KEY (day, person, kind)
+);
+INSERT INTO "activity" VALUES('2026-12-29','Aidan','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-29','Aidan','run',1.0);
+INSERT INTO "activity" VALUES('2026-12-30','Aidan','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-28','Aidan','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-30','Kaitlyn','workout',1.0);
+INSERT INTO "activity" VALUES('2026-12-30','Kaitlyn','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-29','Kaitlyn','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-29','Kaitlyn','workout',1.0);
+INSERT INTO "activity" VALUES('2026-12-28','Kaitlyn','bjj',1.0);
+INSERT INTO "activity" VALUES('2026-12-28','Kaitlyn','workout',1.0);
 CREATE TABLE items (
     id         INTEGER PRIMARY KEY,
     list       TEXT NOT NULL,
@@ -61,11 +78,11 @@ INSERT INTO "meals" VALUES('2026-12-21','Crockpot chicken pot pie',NULL,NULL,NUL
 INSERT INTO "meals" VALUES('2026-12-23','Slow cooker marry me chicken',NULL,NULL,NULL,NULL,'slow-cooker-marry-me-chicken','[]');
 INSERT INTO "meals" VALUES('2026-12-28','Homemade Hamburger Helper',NULL,NULL,NULL,NULL,'homemade-hamburger-helper','[]');
 INSERT INTO "meals" VALUES('2027-01-01','New Year’s Dinner',NULL,NULL,NULL,NULL,NULL,'[]');
-INSERT INTO "meals" VALUES('2026-12-30','Korean Beef',NULL,NULL,NULL,NULL,'korean-beef','[]');
 INSERT INTO "meals" VALUES('2026-12-29','Chicken & Gravy',NULL,NULL,NULL,NULL,'chicken-gravy','[]');
 INSERT INTO "meals" VALUES('2026-12-31','New Year’s Eve dinner - ordering pizza',NULL,NULL,NULL,NULL,NULL,'[]');
 INSERT INTO "meals" VALUES('2027-01-02','Texas Roadhouse',NULL,NULL,NULL,NULL,NULL,'[]');
 INSERT INTO "meals" VALUES('2027-01-03','Dinner at McKeithans',NULL,NULL,NULL,NULL,NULL,'[]');
+INSERT INTO "meals" VALUES('2026-12-30','Chicken & Gravy',NULL,NULL,NULL,NULL,'chicken-gravy','[]');
 CREATE TABLE notes (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     title      TEXT NOT NULL DEFAULT '',
@@ -87,6 +104,8 @@ INSERT INTO "settings" VALUES('notes_enabled','1');
 INSERT INTO "settings" VALUES('theme','light');
 INSERT INTO "settings" VALUES('home_layout','calendar');
 INSERT INTO "settings" VALUES('slideshow_idle_min','5');
+INSERT INTO "settings" VALUES('fitness_enabled','1');
+INSERT INTO "settings" VALUES('fitness_people','[{"name":"Aidan","color":"#5b9cf5","bjj":4,"workout":4,"miles":5},{"name":"Kaitlyn","color":"#f06595","bjj":3,"workout":3,"miles":3}]');
 CREATE INDEX items_list ON items(list);
 DELETE FROM "sqlite_sequence";
 COMMIT;
