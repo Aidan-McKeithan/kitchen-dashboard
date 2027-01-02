@@ -28,6 +28,7 @@ INSERT INTO "items" VALUES(19,'todo','Feature to always update new recipes',0,'2
 INSERT INTO "items" VALUES(26,'todo','Buy unity ceremony and vow books',0,'2026-12-03 09:58:06',NULL);
 INSERT INTO "items" VALUES(29,'todo','Buy dress for Abby’s wedding',0,'2026-12-03 10:00:49',NULL);
 INSERT INTO "items" VALUES(31,'todo','Add Jake to men’s warehouse',0,'2026-12-14 08:35:22',NULL);
+INSERT INTO "items" VALUES(32,'todo','Finish mountain video',0,'2027-01-01 15:04:18',NULL);
 CREATE TABLE meals (
     day      TEXT PRIMARY KEY,          -- YYYY-MM-DD
     name     TEXT NOT NULL,
